@@ -7,6 +7,7 @@ import { Model as ModelPerfil } from '../../app/db/models/perfiles';
 import { Model } from '../../app/db/models/usuarios';
 import SideLayout from '../../components/SideLayout';
 import { useToast } from '../../context/useToast';
+import { ScrollService } from '../../utils/ScrollService';
 import { inputValue } from '../../utils/ionValue';
 // import { testSQLite } from '../SQLiteTest';
 
@@ -144,10 +145,11 @@ const Positions: React.FC = () => {
     setError('');
   };
 
-  const cancelar = () => {
+  const cancelar = async () => {
     setEditandoId(null);
     setForm(VACIA);
     setError('');
+    await ScrollService.scrollTop();
   };
 
   /* ---------- Activar / desactivar ---------- */

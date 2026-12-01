@@ -1,7 +1,10 @@
 // src/components/SideLayout.tsx
-import { useIonRouter } from '@ionic/react';
+import { useIonRouter, IonContent, IonButton, IonIcon } from '@ionic/react';
+import { arrowUpOutline } from 'ionicons/icons';
 import type { ReactNode } from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+
+import { ScrollService } from '../utils/ScrollService';
 
 export interface NavItem {
   label: string;
@@ -22,21 +25,38 @@ const SideLayout: React.FC<Props> = ({ items, activePath, user, userOnTop, child
   const history = useIonRouter();
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [isMobile, setIsMobile] = useState(false);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const sideRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLIonContentElement>(null);
+
+  const handleScroll = (event: CustomEvent) => {
+    const scrollTop = event.detail.scrollTop;
+    setShowScrollTop(scrollTop > 300);
+  };
 
   useEffect(() => {
-    const checkScreen = () => {
-      console.log("window.innerWidth <= 768", document.documentElement.clientWidth <= 768);
-      setIsMobile(document.documentElement.clientWidth <= 768);
-    };
 
-    checkScreen();
+      const handleClickOutside = (event: PointerEvent) => {
+          // console.log("sideRef.current", sideRef.current);
+          // console.log("event.target", event.target);
+          // console.log("sideRef.current.contains(event.target as Node)", sideRef.current?.contains(event.target as Node));
+          if (
+              sideRef.current?.contains(event.target as Node) === false
+          ) {
+              setMenuOpen(false);
+          }else{
+            contentRef.current?.scrollToTop(400);
+          }
+      };
 
-    window.addEventListener('resize', checkScreen);
+      document.addEventListener('pointerdown', handleClickOutside);
+      ScrollService.setContent(contentRef.current);
 
-    return () => {
-      window.removeEventListener('resize', checkScreen);
-    };
+      return () => {
+          document.removeEventListener('pointerdown', handleClickOutside);
+          ScrollService.setContent(null);
+      };
+
   }, []);
 
   const userCard = (
@@ -48,23 +68,18 @@ const SideLayout: React.FC<Props> = ({ items, activePath, user, userOnTop, child
 
   return (
     <div className="on-shell">
-      <aside className={`on-side ${isMobile ? (menuOpen ? 'on-side--show' : 'on-side--hide') : ''}`}>
+      <aside className={`on-side ${menuOpen ? '' : 'on-side--hide'}`} ref={sideRef}>
 
-        { isMobile ? (
-          <div className="on-side-top">
-              <button
-              className="on-side-toggle"
-              onClick={() => setMenuOpen(!menuOpen)}
-              aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
-              aria-expanded={menuOpen}
-            >
-              {menuOpen ? '✕' : '☰'}
-            </button>
-          </div>
-        ) : (
-          <></>
-        ) }
-        
+        <div className="on-side-top">
+            <button
+            className="on-side-toggle"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? '✕' : '☰'}
+          </button>
+        </div>
 
         <div className="on-side__brand">Onturn</div>
         {userOnTop && userCard}
@@ -85,9 +100,15 @@ const SideLayout: React.FC<Props> = ({ items, activePath, user, userOnTop, child
           Cerrar sesión
         </button>
       </aside>
-      <main>
+      <IonContent className="on-main-layout" ref={contentRef} scrollEvents={true} onIonScroll={handleScroll}>
         {children}
-      </main>
+      </IonContent>
+      {showScrollTop && (
+        <IonButton  className="on-button-top" onClick={() => ScrollService.scrollTop()}>
+          <IonIcon icon={arrowUpOutline} />
+        </IonButton>
+      )}
+      
     </div>
   );
 };
