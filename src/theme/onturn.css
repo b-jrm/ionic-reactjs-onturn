@@ -151,7 +151,8 @@ ion-toggle.on-toggle { --track-background: #8e98ae; --track-background-checked: 
 .on-table { width: 100%; border-collapse: collapse; }
 .on-table th { text-align: left; font-size: 12px; letter-spacing: .5px; color: var(--on-muted); padding: 8px 10px; font-weight: 600; }
 .on-table td { padding: 14px 10px; border-top: 1px solid var(--on-border-soft); font-size: 15px; }
-.on-table td.strong { font-weight: 700; }
+.on-table .strong { font-weight: 700; }
+.on-table .thin { font-weight: 400; font-size: 12px; }
 .on-bar { margin-bottom: 14px; }
 .on-bar__top { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 6px; }
 .on-bar__top b { font-weight: 600; }
@@ -244,7 +245,7 @@ ion-toggle.on-toggle { --track-background: #8e98ae; --track-background-checked: 
 .on-tv__queues { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
 .on-tv__q { border: 1px dashed var(--on-navy-3); border-radius: 14px; padding: 18px 22px; font-size: 22px; color: #dbe2f0; }
 .on-tv__q b { color: #fff; }
-.on-row-btn { padding: 5px; border-radius: 2px; margin: 2px; }
+.on-row-btn { padding: 5px; border-radius: 2px; margin: 2px; width: 60px; }
 .on-row-btn.on-row-btn--danger { background-color: #b51b13; }
 .on-row-btn.on-row-btn--success { background-color: #1d64d5; }
 .on-inline { display: inline-block; gap: 12px; text-align: center; }
@@ -270,7 +271,7 @@ ion-toggle.on-toggle { --track-background: #8e98ae; --track-background-checked: 
   .on-shell { grid-template-columns: 1fr; }
   .on-side { position: absolute; z-index: 1000; width: 250px;}
   .on-side-top { position: relative; width: 100; }
-  .on-side-toggle { position: absolute; background: var(--on-navy); padding: 10px; padding-left: 30px; border-radius: 7px; top: 5px; right: -50px; }
+  .on-side-toggle { position: fixed; background: var(--on-navy); padding: 13px; border-radius: 7px; top: 130px; right: -30px; }
   .on-side--show { transform: translateX(0); }
   .on-side--hide { transform: translateX(-250px); }
   .on-main { padding: 16px; }
@@ -346,3 +347,40 @@ ion-toggle.on-toggle { --track-background: #8e98ae; --track-background-checked: 
   border-radius: 10px;
   cursor: pointer;
 }
+
+/* IonToast */
+
+ion-toast.on-toast {
+  --border-radius: 3px;
+  --max-width: 300px;
+}
+
+ion-toast.on-toast::part(container) {
+  border-left: 5px solid var(--ion-color-success);
+  padding: 2px;
+}
+
+/* ion-toast.on-toast::part(message) {
+  color: black;
+  font-size: 14px;
+  font-weight: 400;
+  border-radius: 2px;
+} */
+
+ion-toast.on-toast.on-toast-success {
+  --background: red !important;
+  --color: white !important;
+}
+
+ion-toast.on-toast.on-toast-success::part(container) { 
+  border-left: 15px solid rgba(45, 211, 111, 0.3);
+}
+
+ion-toast.on-toast-danger { --background: rgba(235, 68, 90, 0.3); }
+ion-toast.on-toast-danger::part(container) { --border-left: 5px solid rgba(235, 68, 90, 0.3); }
+
+ion-toast.on-toast-warning { --background: rgba(255, 198, 9, 0.3); }
+ion-toast.on-toast-warning::part(container) { border-left: 5px solid rgba(255, 198, 9, 0.3); --background: rgba(255, 198, 9, 0.3); }
+
+ion-toast.on-toast-warning { --background: rgba(56, 129, 255, 0.3); }
+ion-toast.on-toast-primary::part(container) { border-left: 5px solid rgba(56, 129, 255, 0.3); }

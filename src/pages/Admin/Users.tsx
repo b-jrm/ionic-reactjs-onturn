@@ -1,11 +1,12 @@
 // src/pages/admin/Sucursales.tsx
 // CRUD de sucursales (Ionic 7.2.1 + React Router v5)
 import { IonAlert, IonButton, IonContent, IonInput, IonPage, IonToggle, IonSelect, IonSelectOption } from '@ionic/react';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 
 import { Model as ModelPerfil } from '../../app/db/models/perfiles';
 import { Model } from '../../app/db/models/usuarios';
 import SideLayout from '../../components/SideLayout';
+import { useToast } from '../../context/useToast';
 import { inputValue } from '../../utils/ionValue';
 // import { testSQLite } from '../SQLiteTest';
 
@@ -34,6 +35,7 @@ const VACIA: FormData = {
 const Positions: React.FC = () => {
 
   // testSQLite();
+  const { showToast } = useToast();
 
   const [data, setData] = useState<Data[]>([]);
   const [perfiles, setPerfiles] = useState<DataForeign[]>([]);
@@ -42,6 +44,19 @@ const Positions: React.FC = () => {
   const [form, setForm] = useState<FormData>(VACIA);
   const [error, setError] = useState('');
   const [aEliminar, setAEliminar] = useState<Data | null>(null);
+
+  const focusForm = async () => {
+    await inputEmailRef.current?.setFocus();
+
+    inputEmailRef.current?.getInputElement().then((element) => {
+      element.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    });
+  };
+
+  const inputEmailRef = useRef<HTMLIonInputElement>(null);
 
   const cargarData = async () => {
     try {
@@ -78,6 +93,7 @@ const Positions: React.FC = () => {
     setEditandoId(null);
     setForm(VACIA);
     setError('');
+    focusForm();
   };
 
   /* ---------- Editar (cargar en el formulario) ---------- */
@@ -87,6 +103,7 @@ const Positions: React.FC = () => {
     setEditandoId(id);
     setForm(resto);
     setError('');
+    focusForm();
   };
 
   /* ---------- Guardar (crear o actualizar) ---------- */
@@ -97,7 +114,8 @@ const Positions: React.FC = () => {
     if( !form.perfil_id ) valErrors.push("Perfil es obligatorio");
 
     if( valErrors.length > 0 ){
-        setError("Corrigue los datos: "+valErrors.join(","));
+        // setError("Corrigue los datos: "+valErrors.join(","));
+        showToast(valErrors.join(", "), 'warning');
         return;
     }
 
@@ -108,10 +126,16 @@ const Positions: React.FC = () => {
     };
 
     if (editandoId === null) {
-      const createdId = Model.create(limpia);
+      const createdId = Model.create(limpia).then((response) => {
+        if(response) showToast('Usuario "'+form.correo_electronico.trim()+'" creado', 'success');
+        else showToast('"'+form.correo_electronico.trim()+'" No creado, intente de nuevo', 'danger');
+      });
       setData((prev) => [...prev, { ...limpia, id: Number(createdId) }]);
     } else {
-      Model.update(editandoId, limpia);
+      Model.update(editandoId, limpia).then((response) => {
+        if(response) showToast('Usuario "'+form.correo_electronico.trim()+'" actualizado', 'success');
+        else showToast('"'+form.correo_electronico.trim()+'", No actualizado', 'danger');
+      });
       setData((prev) => prev.map((s) => (s.id === editandoId ? { id: s.id, ...limpia } : s)));
     }
 
@@ -128,7 +152,10 @@ const Positions: React.FC = () => {
 
   /* ---------- Activar / desactivar ---------- */
   const toggleActiva = (id: number, activo: number) => {
-    Model.update(id, { activo: activo });
+    Model.update(id, { activo: activo }).then((response) => {
+        if(response) showToast('Usuario "'+(data.find((d) => d.id === id)?.correo_electronico)+'" '+( activo ? 'activado' : 'desactivado' ), 'success');
+        else showToast('"'+(data.find((d) => d.id === id)?.correo_electronico)+'", No '+( activo ? 'activado' : 'desactivado' ), 'danger');
+    });
     setData((prev) => prev.map((s) => (s.id === id ? { ...s, activo } : s)));
   }
 
@@ -179,20 +206,16 @@ const Positions: React.FC = () => {
                   <table className="on-table">
                     <thead>
                       <tr>
-                        <th>TIPO DE USUARIO</th>
-                        <th>CORREO ELECTRONICO</th>
-                        <th>ESTADO</th>
+                        <th>USUARIO</th>
                         <th style={{ textAlign: 'right' }}>ACCIONES</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filtradas.map((s) => (
                         <tr key={s.id} className={editandoId === s.id ? 'is-selected' : ''}>
-                          <td className="strong">
-                            <b>{perfiles.find((p) => p.id === s.perfil_id)?.nombre}</b>
-                          </td>
-                          <td>{s.correo_electronico}</td>
                           <td>
+                            <b className="strong">{perfiles.find((p) => p.id === s.perfil_id)?.nombre}</b>
+                            <p className='thin'>{s.correo_electronico}</p>
                             <div className="on-inline">
                               <IonToggle
                                 className="on-toggle"
@@ -200,18 +223,18 @@ const Positions: React.FC = () => {
                                 onIonChange={(e) => toggleActiva(s.id, (e.detail.checked ? 1 : 0))}
                               />
                               <span className={`on-badge ${s.activo ? 'on-badge--green' : 'on-badge--gray'}`}>
-                                {s.activo ? 'Activa' : 'Inactiva'}
+                                {s.activo ? 'Activo' : 'Inactivo'}
                               </span>
                             </div>
                           </td>
                           <td>
                             <div className="on-row-actions">
                               <button type="button" className="on-row-btn on-row-btn--success" onClick={() => editar(s)}>
-                                Editar
+                                Editar&nbsp;{ window.innerWidth < 764 ? (<>&darr;</>) : (<>&rarr;</>) }
                               </button>
-                              <button type="button" className="on-row-btn on-row-btn--danger" onClick={() => setAEliminar(s)}>
+                              {/* <button type="button" className="on-row-btn on-row-btn--danger" onClick={() => setAEliminar(s)}>
                                 Eliminar
-                              </button>
+                              </button> */}
                             </div>
                           </td>
                         </tr>
@@ -241,6 +264,7 @@ const Positions: React.FC = () => {
                   <label className="on-label">Correo electrónico</label>
                   <IonInput
                       type='email'
+                      ref={inputEmailRef}
                       className="on-input"
                       placeholder="Correo electrónico"
                       value={form.correo_electronico}

@@ -9,7 +9,7 @@ const Debug: React.FC = () => {
   // console.log(ENV.name);
   // console.log(ENV.apiUrl);
 
-  if (ENV.debug) console.log('App Debug Activate');
+//   if (ENV.debug) console.log('App Debug Activate');
   
   const [debugOpen, setDebugOpen] = useState<boolean>(false);
   const [debugSection, setDebugSection] = useState<number>(0);
