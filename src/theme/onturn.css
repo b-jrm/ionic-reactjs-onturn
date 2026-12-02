@@ -128,7 +128,7 @@ ion-input.on-input {
 /* ---------- Jornadas ---------- */
 .on-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .on-list { display: flex; flex-direction: column; gap: 12px; }
-.on-jornada { all: unset; box-sizing: border-box; cursor: pointer; background: #fff; border: 1px solid var(--on-border); border-radius: var(--on-radius-lg); padding: 18px 22px; display: block; width: 100%; margin: 10px; }
+.on-jornada { all: unset; box-sizing: border-box; cursor: pointer; background: #fff; border: 1px solid var(--on-border); border-radius: var(--on-radius-lg); padding: 10px 15px; display: block; width: 100%; margin-top: 10px; }
 .on-jornada.is-selected { border: 2px solid var(--on-blue); padding: 17px 21px; }
 .on-jornada__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0px 10px; }
 .on-jornada__row--text { text-align: center; gap: 10px; font-weight: 400; color: gray; }
@@ -288,9 +288,19 @@ ion-toggle.on-toggle { --track-background: #8e98ae; --track-background-checked: 
   .on-login__form { padding: 32px 24px; }
   .on-shell { grid-template-columns: 1fr; }
 
-  .on-side { position: fixed; z-index: 1000; width: 250px;}
+  .on-side { position: fixed; z-index: 1000; width: 250px; border-right: 5px white solid;}
   .on-side-top { display: block; position: relative; width: 100; }
-  .on-side-toggle { display: block; position: absolute; background: var(--on-navy); padding: 13px; border-radius: 0px 7px 7px 0px; top: -15px; right: -50px; }
+  .on-side-toggle { 
+    display: block; 
+    position: absolute; 
+    background: var(--on-navy); 
+    padding: 13px; 
+    border-radius: 0px 7px 7px 0px; 
+    top: -15px; 
+    right: -55px;
+    border: 5px white solid;
+    border-left: none;
+  }
   .on-side--hide { transform: translateX(-250px); }
 
   .on-main-layout { padding-top: 30px; }
@@ -360,7 +370,7 @@ ion-toggle.on-toggle { --track-background: #8e98ae; --track-background-checked: 
 
 .on-debug__btn-toggle-show{
   position: absolute;
-  top: 10px;
+  top: 100px;
   right: 10px;
   background-color: #101b2d;
   color: #2fd07a;

@@ -1,11 +1,13 @@
 // src/pages/admin/Jornadas.tsx
 import { IonButton, IonContent, IonInput, IonPage, IonToggle, IonSelect, IonSelectOption } from '@ionic/react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 import { Model as ModelJornada } from '../../app/db/models/jornadas';
 import { Model as ModelSucursal } from '../../app/db/models/sucursales';
 import { Model as ModelTipo } from '../../app/db/models/tipos';
 import SideLayout from '../../components/SideLayout';
+import { useToast } from '../../context/useToast';
+import { ScrollService } from '../../utils/ScrollService';
 import { inputValue } from '../../utils/ionValue';
 
 import { adminNav } from './nav';
@@ -54,6 +56,8 @@ const resumenDias = (dias: number[]) => {
 
 const Jornadas: React.FC = () => {
 
+  const { showToast } = useToast();
+
   const [sucursal, setSucursal] = useState<DataForeign>({id: 0, nombre: ''});
   const [sucursales, setSucursales] = useState<DataForeign[]>([]);
 
@@ -65,6 +69,18 @@ const Jornadas: React.FC = () => {
   const [error, setError] = useState('');
 
   const [editandoId, setEditandoId] = useState<number | null>(null); // null = modo crear
+
+  const focusForm = async () => {
+    await inputNameRef.current?.setFocus();
+    inputNameRef.current?.getInputElement().then((element) => {
+      element.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    });
+  };
+
+  const inputNameRef = useRef<HTMLIonInputElement>(null);
 
   const cargarData = async () => {
       try {
@@ -132,15 +148,17 @@ const Jornadas: React.FC = () => {
       tipos: b.tipos?.includes(t) ? b.tipos?.filter((x) => x !== t) : [...b.tipos ?? [], t],
     }));
 
-  const cancelar = () => {
+  const cancelar = async () => {
     const original = jornadas.find((j) => j.id === seleccionada);
     if (original) setBorrador({ ...original });
+    await ScrollService.scrollTop();
   };
 
   const nueva = () => {
     setEditandoId(null);
     setBorrador(VACIO);
     setError('');
+    focusForm();
     // const j: Jornada = {
     //   id: Date.now(), 
     //   nombre: 'Nueva jornada', 
@@ -160,10 +178,16 @@ const Jornadas: React.FC = () => {
 
   const guardar = async () => {
     
-    // console.log("editandoId", editandoId);
-    console.log("sucursal", sucursal);
-    if (!borrador.nombre.trim() || !borrador.hora_inicio || !borrador.hora_fin || !borrador.dias || !borrador.tipos ) {
-      setError('Nombre, horas, dias y tipos de atención son obligatorios.');
+    const valErrors = [];
+    if (!borrador.nombre.trim()) valErrors.push("Nombre");
+    if( !borrador.hora_inicio.trim() ) valErrors.push("Hora inicial");
+    if( !borrador.hora_fin.trim() ) valErrors.push("Hora fin");
+    if( !borrador.dias.length ) valErrors.push("Dias");
+    if( !borrador.tipos.length ) valErrors.push("Tipos de atención");
+
+    if( valErrors.length > 0 ){
+      // setError("Corrigue los datos: "+valErrors.join(","));
+      showToast('['+valErrors.join(", ")+']'+(valErrors.length > 1 ? ' No son validos' : ' No es valido'), 'warning');
       return;
     }
 
@@ -183,10 +207,16 @@ const Jornadas: React.FC = () => {
     // console.log("borrador", borrador);
 
     if (editandoId === null) {
-      const createdId = ModelJornada.create(payload);
+      const createdId = ModelJornada.create(payload).then((response) => {
+        if(response) showToast('Jornada "'+payload.nombre.trim()+'" creada', 'success');
+        else showToast('Jornada "'+payload.nombre.trim()+'" No creada, intente de nuevo', 'danger');
+      });
       setJornadas((prev) => [...prev, { ...payload, id: Number(createdId) }]);
     } else {
-      ModelJornada.update(editandoId, borrador);
+      ModelJornada.update(editandoId, payload).then((response) => {
+        if(response) showToast('Jornada "'+payload.nombre.trim()+'" actualizada', 'success');
+        else showToast('Jornada "'+payload.nombre.trim()+'", No actualizada', 'danger');
+      });
       setJornadas((prev) => prev.map((s) => (s.id === editandoId ? { ...payload, id: s.id } : s)));
     }
 
@@ -202,6 +232,7 @@ const Jornadas: React.FC = () => {
     setBorrador(s);
     // console.log("borrador", borrador);
     setError('');
+    focusForm();
   };
 
   const modoEditar = editandoId !== null;
@@ -220,9 +251,11 @@ const Jornadas: React.FC = () => {
                 <h1 className="on-h1">Jornadas</h1>
                 <p className="on-sub">Horarios de atención y jornada activa.</p>
               </div>
-              <IonButton className="on-btn on-btn--primary" onClick={nueva}>
-                Nueva jornada
-              </IonButton>
+              {sucursal.id > 0 && (
+                <IonButton className="on-btn on-btn--primary" onClick={nueva}>
+                  Nueva jornada
+                </IonButton>
+              )}
             </div>
 
             <IonSelect
@@ -254,18 +287,20 @@ const Jornadas: React.FC = () => {
                     >
                       <div className="on-jornada__row">
                         <div className="on-jornada__title">
-                          {j.nombre}
-                          <span className={`on-badge ${badgeClass(j.activo)}`}>{j.activo ? 'Activa' : 'Inactiva'}</span>
-                          <IonToggle
-                            className="on-toggle"
-                            checked={j.activo === 1}
-                            onClick={(e) => e.stopPropagation()}
-                            onIonChange={(e) => toggleActiva(j.id, e.detail.checked ? 1 : 0)}
-                          />
+                          {j.nombre}<br/>
+                          <div className="on-inline">
+                            <span className={`on-badge ${badgeClass(j.activo)}`}>{j.activo ? 'Activa' : 'Inactiva'}</span>
+                            <IonToggle
+                              className="on-toggle"
+                              checked={j.activo === 1}
+                              onClick={(e) => e.stopPropagation()}
+                              onIonChange={(e) => toggleActiva(j.id, e.detail.checked ? 1 : 0)}
+                            />
+                          </div>
                         </div>
                         <div className="on-row-actions">
                           <button type="button" className="on-row-btn on-row-btn--success" onClick={() => editar(j)}>
-                            Editar&nbsp;&rarr;
+                            Editar&nbsp;{ window.innerWidth < 764 ? (<>&darr;</>) : (<>&rarr;</>) }
                           </button>
                           {/* <button type="button" className="on-row-btn on-row-btn--danger" onClick={() => setAEliminar(s)}>
                             Eliminar
@@ -317,6 +352,7 @@ const Jornadas: React.FC = () => {
                   <label className="on-label">Nombre</label>
                   <IonInput
                     className="on-input"
+                    ref={inputNameRef}
                     placeholder='Nombre Jornada'
                     value={borrador.nombre}
                     onIonInput={(e) => setBorrador({ ...borrador, nombre: inputValue(e) })}

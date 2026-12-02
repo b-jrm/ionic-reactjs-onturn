@@ -1,10 +1,12 @@
 // src/pages/admin/Sucursales.tsx
 // CRUD de sucursales (Ionic 7.2.1 + React Router v5)
 import { IonAlert, IonButton, IonContent, IonInput, IonPage, IonToggle } from '@ionic/react';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 
 import { Model as SucursalModel } from '../../app/db/models/sucursales';
 import SideLayout from '../../components/SideLayout';
+import { useToast } from '../../context/useToast';
+import { ScrollService } from '../../utils/ScrollService';
 import { inputValue } from '../../utils/ionValue';
 // import { testSQLite } from '../SQLiteTest';
 
@@ -42,6 +44,7 @@ const VACIA: FormSucursal = {
 const Sucursales: React.FC = () => {
 
   // testSQLite();
+  const { showToast } = useToast();
 
   const [sucursales, setSucursales] = useState<Sucursal[]>([]);
   const [nextId, setNextId] = useState<number>(0);
@@ -50,6 +53,18 @@ const Sucursales: React.FC = () => {
   const [form, setForm] = useState<FormSucursal>(VACIA);
   const [error, setError] = useState('');
   const [aEliminar, setAEliminar] = useState<Sucursal | null>(null);
+
+  const focusForm = async () => {
+    await inputCityRef.current?.setFocus();
+    inputCityRef.current?.getInputElement().then((element) => {
+      element.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    });
+  };
+
+  const inputCityRef = useRef<HTMLIonInputElement>(null);
 
   const cargarSucursales = async () => {
     try {
@@ -90,6 +105,7 @@ const Sucursales: React.FC = () => {
     setEditandoId(null);
     setForm({ ...VACIA, codigo: `SUC-${String(nextId).padStart(3, '0')}` });
     setError('');
+    focusForm();
   };
 
   /* ---------- Editar (cargar en el formulario) ---------- */
@@ -98,12 +114,20 @@ const Sucursales: React.FC = () => {
     setEditandoId(id);
     setForm(resto);
     setError('');
+    focusForm();
   };
 
   /* ---------- Guardar (crear o actualizar) ---------- */
   const guardar = () => {
-    if (!form.nombre.trim() || !form.ciudad.trim() || !form.codigo.trim()) {
-      setError('Código, nombre y ciudad son obligatorios.');
+
+    const valErrors = [];
+    if (!form.nombre.trim()) valErrors.push("Nombre");
+    if( !form.ciudad.trim() ) valErrors.push("Ciudad");
+    if( !form.codigo.trim() ) valErrors.push("Codigo");
+
+    if( valErrors.length > 0 ){
+      // setError('Código, nombre y ciudad son obligatorios.');
+      showToast('['+valErrors.join(", ")+']'+(valErrors.length > 1 ? ' son obligatorios' : ' es obligatorio'), 'warning');
       return;
     }
 
@@ -125,10 +149,17 @@ const Sucursales: React.FC = () => {
     };
 
     if (editandoId === null) {
-      SucursalModel.create(form);
+      SucursalModel.create(form).then((response) => {
+        if(response) showToast('Sucursal "'+form.nombre.trim()+'" creado', 'success');
+        else showToast('Sucursal "'+form.nombre.trim()+'" No creado, intente de nuevo', 'danger');
+      });
       setSucursales((prev) => [...prev, { id: Date.now(), ...limpia }]);
     } else {
-      SucursalModel.update(editandoId, form);
+      SucursalModel.update(editandoId, form).then((response) => {
+        if(response) showToast('Sucursal "'+form.nombre.trim()+'" actualizado', 'success');
+        else showToast('Sucursal "'+form.nombre.trim()+'", No actualizado', 'danger');
+      });
+      
       setSucursales((prev) => prev.map((s) => (s.id === editandoId ? { id: s.id, ...limpia } : s)));
     }
 
@@ -137,10 +168,11 @@ const Sucursales: React.FC = () => {
     setError('');
   };
 
-  const cancelar = () => {
+  const cancelar = async () => {
     setEditandoId(null);
     setForm(VACIA);
     setError('');
+    await ScrollService.scrollTop();
   };
 
   /* ---------- Activar / desactivar ---------- */
@@ -198,21 +230,14 @@ const Sucursales: React.FC = () => {
                       <tr>
                         <th>CÓDIGO</th>
                         <th>NOMBRE</th>
-                        <th>CIUDAD</th>
-                        <th>ESTADO</th>
                         <th style={{ textAlign: 'right' }}>ACCIONES</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filtradas.map((s) => (
                         <tr key={s.id} className={editandoId === s.id ? 'is-selected' : ''}>
-                          <td className="strong">{s.codigo}</td>
-                          <td>
-                            <b>{s.nombre}</b>
-                            <div className="on-muted" style={{ fontSize: 13 }}>{s.direccion || '—'}</div>
-                          </td>
-                          <td>{s.ciudad}</td>
-                          <td>
+                          <td className="strong">
+                            {s.codigo}
                             <div className="on-inline">
                               <IonToggle
                                 className="on-toggle"
@@ -225,13 +250,17 @@ const Sucursales: React.FC = () => {
                             </div>
                           </td>
                           <td>
+                            <b>{s.nombre}</b>
+                            <div className="on-muted" style={{ fontSize: 13 }}>{s.ciudad}&nbsp;{s.direccion || '—'}</div>
+                          </td>
+                          <td>
                             <div className="on-row-actions">
                               <button type="button" className="on-row-btn on-row-btn--success" onClick={() => editar(s)}>
-                                Editar
+                                Editar&nbsp;{ window.innerWidth < 764 ? (<>&darr;</>) : (<>&rarr;</>) }
                               </button>
-                              <button type="button" className="on-row-btn on-row-btn--danger" onClick={() => setAEliminar(s)}>
+                              {/* <button type="button" className="on-row-btn on-row-btn--danger" onClick={() => setAEliminar(s)}>
                                 Eliminar
-                              </button>
+                              </button> */}
                             </div>
                           </td>
                         </tr>
@@ -262,6 +291,7 @@ const Sucursales: React.FC = () => {
                     <label className="on-label">Código</label>
                     <IonInput
                       className="on-input"
+                      ref={inputCityRef}
                       placeholder="SUC-001"
                       readonly disabled
                       value={form.codigo}

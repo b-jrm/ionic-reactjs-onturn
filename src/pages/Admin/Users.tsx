@@ -48,7 +48,6 @@ const Positions: React.FC = () => {
 
   const focusForm = async () => {
     await inputEmailRef.current?.setFocus();
-
     inputEmailRef.current?.getInputElement().then((element) => {
       element.scrollIntoView({
         behavior: 'smooth',
@@ -111,12 +110,12 @@ const Positions: React.FC = () => {
   const guardar = async () => {
     
     const valErrors = [];
-    if (!form.correo_electronico.trim()) valErrors.push("Correo electronico es obligatorio");
-    if( !form.perfil_id ) valErrors.push("Perfil es obligatorio");
+    if (!form.correo_electronico.trim()) valErrors.push("Correo electronico");
+    if( !form.perfil_id ) valErrors.push("Perfil");
 
     if( valErrors.length > 0 ){
         // setError("Corrigue los datos: "+valErrors.join(","));
-        showToast(valErrors.join(", "), 'warning');
+        showToast('['+valErrors.join(", ")+']'+(valErrors.length > 1 ? ' No son validos' : ' No es valido'), 'warning');
         return;
     }
 
@@ -129,13 +128,13 @@ const Positions: React.FC = () => {
     if (editandoId === null) {
       const createdId = Model.create(limpia).then((response) => {
         if(response) showToast('Usuario "'+form.correo_electronico.trim()+'" creado', 'success');
-        else showToast('"'+form.correo_electronico.trim()+'" No creado, intente de nuevo', 'danger');
+        else showToast('Usuario "'+form.correo_electronico.trim()+'" No creado, intente de nuevo', 'danger');
       });
       setData((prev) => [...prev, { ...limpia, id: Number(createdId) }]);
     } else {
       Model.update(editandoId, limpia).then((response) => {
         if(response) showToast('Usuario "'+form.correo_electronico.trim()+'" actualizado', 'success');
-        else showToast('"'+form.correo_electronico.trim()+'", No actualizado', 'danger');
+        else showToast('Usuario "'+form.correo_electronico.trim()+'", No actualizado', 'danger');
       });
       setData((prev) => prev.map((s) => (s.id === editandoId ? { id: s.id, ...limpia } : s)));
     }

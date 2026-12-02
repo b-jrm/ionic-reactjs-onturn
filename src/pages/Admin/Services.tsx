@@ -1,10 +1,12 @@
 // src/pages/admin/Sucursales.tsx
 // CRUD de sucursales (Ionic 7.2.1 + React Router v5)
 import { IonAlert, IonButton, IonContent, IonInput, IonPage, IonToggle } from '@ionic/react';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 
 import { Model } from '../../app/db/models/tipos';
 import SideLayout from '../../components/SideLayout';
+import { useToast } from '../../context/useToast';
+import { ScrollService } from '../../utils/ScrollService';
 import { inputValue } from '../../utils/ionValue';
 // import { testSQLite } from '../SQLiteTest';
 
@@ -32,6 +34,7 @@ const VACIA: FormData = {
 const Services: React.FC = () => {
 
   // testSQLite();
+  const { showToast } = useToast();
 
   const [data, setData] = useState<Data[]>([]);
   const [busqueda, setBusqueda] = useState('');
@@ -39,6 +42,18 @@ const Services: React.FC = () => {
   const [form, setForm] = useState<FormData>(VACIA);
   const [error, setError] = useState('');
   const [aEliminar, setAEliminar] = useState<Data | null>(null);
+
+  const focusForm = async () => {
+    await inputNameRef.current?.setFocus();
+    inputNameRef.current?.getInputElement().then((element) => {
+      element.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+    });
+  };
+
+  const inputNameRef = useRef<HTMLIonInputElement>(null);
 
   const cargarData = async () => {
     try {
@@ -74,6 +89,7 @@ const Services: React.FC = () => {
     setEditandoId(null);
     setForm(VACIA);
     setError('');
+    focusForm();
   };
 
   /* ---------- Editar (cargar en el formulario) ---------- */
@@ -83,19 +99,21 @@ const Services: React.FC = () => {
     setEditandoId(id);
     setForm(resto);
     setError('');
+    focusForm();
   };
 
   /* ---------- Guardar (crear o actualizar) ---------- */
   const guardar = async () => {
     // console.log("form", form);
     const valErrors = [];
-    if (!form.nombre.trim()) valErrors.push("Nombre es obligatorio");
-    if( !form.prefijo.trim() ) valErrors.push("Prefijo es obligatorio");
-    if( !form.secuencia_inicial ) valErrors.push("Secuencia inicial debe ser mayor a 0");
+    if (!form.nombre.trim()) valErrors.push("Nombre");
+    if( !form.prefijo.trim() ) valErrors.push("Prefijo");
+    if( !form.secuencia_inicial || isNaN(Number(form.secuencia_inicial)) || (!isNaN(Number(form.secuencia_inicial)) && Number(form.secuencia_inicial) <= 0) ) valErrors.push("Secuencia inicial");
 
     if( valErrors.length > 0 ){
-        setError("Corrigue los datos: "+valErrors.join(","));
-        return;
+      // setError("Corrigue los datos: "+valErrors.join(","));
+      showToast('['+valErrors.join(", ")+']'+(valErrors.length > 1 ? ' No son validos' : ' No es valido'), 'warning');
+      return;
     }
 
     const limpia: FormData = {
@@ -119,10 +137,11 @@ const Services: React.FC = () => {
     setError('');
   };
 
-  const cancelar = () => {
+  const cancelar = async () => {
     setEditandoId(null);
     setForm(VACIA);
     setError('');
+    await ScrollService.scrollTop();
   };
 
   /* ---------- Activar / desactivar ---------- */
@@ -179,8 +198,6 @@ const Services: React.FC = () => {
                     <thead>
                       <tr>
                         <th>NOMBRE</th>
-                        <th>PREFIJO-SECUENCIA INICIAL</th>
-                        <th>DESCRIPCION</th>
                         <th>ESTADO</th>
                         <th style={{ textAlign: 'right' }}>ACCIONES</th>
                       </tr>
@@ -188,12 +205,12 @@ const Services: React.FC = () => {
                     <tbody>
                       {filtradas.map((s) => (
                         <tr key={s.id} className={editandoId === s.id ? 'is-selected' : ''}>
-                          <td className="strong">
-                            <b>{s.nombre}</b>
-                          </td>
-                          <td>{s.prefijo}-{s.secuencia_inicial}</td>
-                          <td>{s.descripcion}</td>
                           <td>
+                            <b className="strong">{s.nombre}</b>
+                            <br/><small>{s.prefijo}-{s.secuencia_inicial}</small>
+                          </td>
+                          <td>
+                            <small>{s.descripcion}</small><br/>
                             <div className="on-inline">
                               <IonToggle
                                 className="on-toggle"
@@ -208,7 +225,7 @@ const Services: React.FC = () => {
                           <td>
                             <div className="on-row-actions">
                               <button type="button" className="on-row-btn on-row-btn--success" onClick={() => editar(s)}>
-                                Editar
+                                Editar&nbsp;{ window.innerWidth < 764 ? (<>&darr;</>) : (<>&rarr;</>) }
                               </button>
                               {/* <button type="button" className="on-row-btn on-row-btn--danger" onClick={() => setAEliminar(s)}>
                                 Eliminar
@@ -242,6 +259,7 @@ const Services: React.FC = () => {
                   <label className="on-label">Nombre</label>
                   <IonInput
                     className="on-input"
+                    ref={inputNameRef}
                     placeholder="Nombre de servicio"
                     value={form.nombre}
                     onIonInput={(e) => setCampo('nombre', inputValue(e))}
