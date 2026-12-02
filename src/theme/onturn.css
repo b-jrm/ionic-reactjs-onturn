@@ -328,6 +328,9 @@ ion-toggle.on-toggle { --track-background: #8e98ae; --track-background-checked: 
   .on-queue--card { background: transparent; border: 0; padding: 0; }
   .on-queue__item:nth-child(n+4) { display: none; }
   .on-op-sticky { position: sticky; bottom: 0; padding: 12px 0 4px; background: linear-gradient(transparent, var(--on-bg) 30%); }
+
+  .on-grid--form { grid-template-columns: repeat(1, 1fr); gap: 10px; width: 100%; }
+
 }
 
 .on-debug{

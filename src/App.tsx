@@ -20,7 +20,7 @@ import './theme/onturn.css';
 import Debug from './components/Debug';
 import { ToastProvider } from './context/ToastProvider';
 import Branches from './pages/Admin/Branches';
-// import Dashboard from './pages/Admin/Dashboard';
+import Dashboard from './pages/Admin/Dashboard';
 import Monitoring from './pages/Admin/Monitoring';
 import Positions from './pages/Admin/Positions';
 import Reports from './pages/Admin/Reports';
@@ -61,7 +61,7 @@ const App: React.FC = () => {
               <Route path="/login" component={Login} />
               {/* Administrador */}
               <Route exact path="/manage"><Redirect to="/login" /></Route>
-              {/* <Route path="/manage/dashboard" component={Dashboard} /> */}
+              <Route path="/manage/dashboard" component={Dashboard} />
               <Route path="/manage/monitoring" component={Monitoring} />
               <Route path="/manage/positions" component={Positions} />
               <Route path="/manage/workdays" component={Workdays} />

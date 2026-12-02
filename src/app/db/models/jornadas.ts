@@ -197,8 +197,8 @@ export class JornadaService {
     // Hora local en formato HH:mm
     const hour = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-    // console.log("numberDay",numberDay);
-    // console.log("hour",hour);
+    const daysTxt = [ 'Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado', 'Domingo' ];
+    console.log("sucursal("+id+")-dayTxt("+numberDay+")",daysTxt[numberDay]+" - "+hour);
 
     // const result = await this.db.query(
     //   `WITH momento AS (
@@ -243,7 +243,8 @@ export class JornadaService {
       SELECT
           j.jornada_id AS id,
           j.nombre,
-          j.tipos
+          j.tipos,
+          j.dias
       FROM jornadas j
       CROSS JOIN momento m
       WHERE j.sucursal_id = ?
@@ -251,10 +252,11 @@ export class JornadaService {
 
         -- Validar día de inicio de la jornada
         AND (
-          hex(j.dias) LIKE '%' || printf('%02X', m.dia_actual) || '%'
+          j.dias LIKE '%' ||  m.dia_actual || '%'
         )
 
         -- Validar horario
+        
         AND (
           (
             time(j.hora_inicio) < time(j.hora_fin)
@@ -274,7 +276,7 @@ export class JornadaService {
       [hour, numberDay, id]
     );
 
-    // console.log("result.jornada_disponible", result);
+    console.log("result.jornada_disponible", result);
 
     result.map((r: JornadaUnique) => {
       
