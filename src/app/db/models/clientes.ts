@@ -92,7 +92,7 @@ export class ClientService {
       [document]
     );
 
-    console.log("getByDocument.result", result);
+    // console.log("getByDocument.result", result);
 
     return result[0] ?? null;
   }
@@ -103,14 +103,12 @@ export class ClientService {
   async create(data: ClientCreate): Promise<number> {
     await this.db.init();
 
-    
-
     const result = await this.db.run(
       `INSERT INTO clientes (
         nombres,
         apellidos,
         documento 
-      ) VALUES (?, ?)`,
+      ) VALUES (?, ?, ?)`,
       [
         data.nombres,
         data.apellidos,

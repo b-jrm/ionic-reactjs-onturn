@@ -304,6 +304,23 @@ export class JornadaService {
     return next[0].id ?? 1;
   }
 
+  async formatDate24 (time: string): Promise<string> {
+
+    const [clock, period] = time.trim().split(' ');
+    const [hourValue, minutes] = clock.split(':').map(Number);
+    let hours = hourValue;
+
+    if (period.toUpperCase() === 'PM' && hours !== 12) {
+      hours += 12;
+    }
+
+    if (period.toUpperCase() === 'AM' && hours === 12) {
+      hours = 0;
+    }
+
+    return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
+  };
+
   /**
    * Crear una nueva jornada.
    */
@@ -321,8 +338,8 @@ export class JornadaService {
       ) VALUES (?, ?, ?, ?, ?, ?)`,
       [
         data.nombre,
-        data.hora_inicio,
-        data.hora_fin,
+        this.formatDate24(data.hora_inicio),
+        this.formatDate24(data.hora_fin),
         data.sucursal_id,
         data.dias.join('|'),
         data.tipos.join('|')

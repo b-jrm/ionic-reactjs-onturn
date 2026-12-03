@@ -13,6 +13,7 @@ export interface Turno {
   fecha_llamado: string | null;
   fecha_atencion: string | null;
   fecha_finalizado: string | null;
+  tipo_id: number;
   jornada_id: number;
   puesto_id: number | null;
   cliente_id: number;
@@ -23,15 +24,16 @@ export interface Turno {
  * Datos necesarios para crear un Turno.
  */
 export interface TurnoCreate {
-//   secuencia: string;
-//   fecha: string | null;
+  // secuencia: string;
+  // fecha: string | null;
   estado: string;
   jornada_id: number;
   sucursal_id: number;
   tipo_id: number;
   documento: string;
   nombres: string;
-  apellidos?: string;
+  apellidos: string;
+  cliente_id: number;
 }
 
 /**
@@ -131,6 +133,33 @@ export class TurnoService {
     return result[0] ?? null;
   }
 
+  /**
+   * Obtener un puesto por ID.
+   */
+  async getValidForClient(id: number): Promise<Turno | null> {
+    await this.db.init();
+
+    const result = await this.db.query(
+      `SELECT 
+        t.turno_id AS id, 
+        t.secuencia,
+        t.fecha,
+        t.estado,
+        t.fecha_inicio,
+        t.fecha_llamado,
+        t.fecha_atencion,
+        t.fecha_finalizado,
+        t.jornada_id,
+        t.puesto_id,
+        t.cliente_id,
+        t.activo 
+      FROM turnos t WHERE t.turno_id = ?`,
+      [id]
+    );
+
+    return result[0] ?? null;
+  }
+
   async getNextId(): Promise<number> {
     await this.db.init();
     const next = await this.db.query(
@@ -148,28 +177,37 @@ export class TurnoService {
 
     console.log( "turno.create.data", data );
 
-    const client = await ModelClient.getByDocument(data.documento);
+    if(data.cliente_id === 0){
+        // Crear el cliente
+        const clientId = await ModelClient.create({
+            nombres: data.nombres,
+            apellidos: data.apellidos,
+            documento: data.documento,
+        });
+        console.log( "turno.create.clientId", clientId );
+        data.cliente_id = clientId;
+    }
 
-    console.log( "turno.create.client", client );
-
-    if( client ){
+    if( data.cliente_id > 0 ){
         const result = await this.db.run(
             `INSERT INTO turnos (
                 secuencia,
                 fecha,
                 estado,
                 fecha_inicio,
+                tipo_id,
                 jornada_id,
                 cliente_id
-            ) VALUES (?, date('now'), 'creado', date('now'), ?, ?)`,
+            ) VALUES (?, datetime('now', 'localtime'), 'creado', datetime('now', 'localtime'), ?, ?, ?)`,
             [
                 1,
+                data.tipo_id,
                 data.jornada_id,
-                client.id
+                data.cliente_id
             ]
         );
-        console.log("turno.create.result", result);
-        // return result.lastId;
+        // console.log("turno.create.result", result);
+        return result.lastId;
     }
 
     return 0;

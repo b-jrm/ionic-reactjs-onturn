@@ -1,5 +1,5 @@
 // src/pages/cliente/SolicitarTurno.tsx
-import { IonButton, IonContent, IonPage, IonSelect, IonSelectOption, IonInput } from '@ionic/react';
+import { IonButton, IonContent, IonPage, IonSelect, IonSelectOption, IonInput, useIonRouter } from '@ionic/react';
 import { useState, useEffect, useRef } from 'react';
 
 import { Model as ModelClient } from '../../app/db/models/clientes';
@@ -8,6 +8,7 @@ import { Model as ModelSucursal } from '../../app/db/models/sucursales';
 import { Model as ModelTipo } from '../../app/db/models/tipos';
 import { Model as ModelTurno } from '../../app/db/models/turnos';
 import { useToast } from '../../context/useToast';
+import { Storage } from '../../utils/Storage';
 // import { inputValue } from '../../utils/ionValue';
 
 // const TIPOS = [
@@ -43,9 +44,10 @@ interface TurnFormData {
   tipo_id: number;
   documento: string;
   nombres: string;
-  apellidos?: string;
+  apellidos: string;
   sucursal_id: number;
   jornada_id: number;
+  cliente_id: number;
   estado: string;
 };
 
@@ -56,6 +58,7 @@ const VACIA: TurnFormData = {
   apellidos: '',
   sucursal_id: 0,
   jornada_id: 0,
+  cliente_id: 0,
   estado: 'creado',
 };
 
@@ -70,7 +73,7 @@ const SolicitarTurno: React.FC = () => {
 
   const { showToast } = useToast();
 
-  // const history = useIonRouter();
+  const history = useIonRouter();
 
   const [tipos, setTipos] = useState<DataForeignTurn[]>([]);
   const [cliente, setCliente] = useState<DataClient>({id: 0, nombres: '', apellidos: '', documento: ''});
@@ -124,7 +127,7 @@ const SolicitarTurno: React.FC = () => {
       const dataClient = await ModelClient.getByDocument(String(valor));
       if(Number(dataClient?.id) > 0 && dataClient?.nombres && dataClient.apellidos){
         setCliente(dataClient);
-        setForm((f) => ({ ...f, nombres: dataClient.nombres, apellidos: dataClient.apellidos }));
+        setForm((f) => ({ ...f, cliente_id: dataClient?.id, nombres: dataClient.nombres, apellidos: dataClient.apellidos }));
       }else{
         setCliente({id: 0, nombres: '', apellidos: '', documento: ''});
       }
@@ -165,7 +168,7 @@ const SolicitarTurno: React.FC = () => {
   const hora = ahora.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', hour12: false });
   const fechaTxt = fecha.charAt(0).toUpperCase() + fecha.slice(1);
 
-  const getAppointment = () => {
+  const getAppointment = async () => {
 
     console.log("getAppointment.form",form);
 
@@ -183,14 +186,39 @@ const SolicitarTurno: React.FC = () => {
       return;
     }
 
-    const createdId = ModelTurno.create(form);
+    const createdId = await ModelTurno.create(form);
+    console.log("turno.createdId", createdId);
 
-    console.log("createdId", createdId);
-    // TODO: crear el turno en el backend y navegar con su id
-    // Para pasar datos a la siguiente vista usa query params o un estado global:
-    // history.push(`/turno/mi-turno?tipo=${seleccion.letra}&celular=${celular}`);
-    // history.push('/turn/me');
+    if( createdId > 0 ){
 
+      Storage.set('client.turn.id', String(createdId));
+
+      // const turnId = Storage.get('client.turn.id');
+      // Storage.remove('client.turn.id'); // Para eliminar si ya no es valido o activo
+      
+      // Para pasar datos a la siguiente vista usa query params o un estado global:
+      // history.push(`/turno/mi-turno?tipo=${seleccion.letra}&celular=${celular}`);
+      // history.push('/turn/me');
+      history.push(`/turn/me?turn=${createdId}`);
+
+      /*
+
+        // enviar a turn/me
+        history.push('/turn/me', {
+          turnoId: createdId
+        });
+
+        // recibir en turn/me
+        import { useLocation } from 'react-router-dom';
+
+        const location = useLocation<{
+          turnoId: number;
+        }>();
+
+        const turnoId = location.state?.turnoId;
+      */
+
+    }
     
   };
 
