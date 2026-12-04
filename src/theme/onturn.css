@@ -118,6 +118,7 @@ ion-input.on-input {
 .on-login__foot { color: #b6c0d6; font-size: 15px; }
 .on-login__form { display: flex; justify-content: center; align-items: center; padding: 48px 20%; }
 .on-login__form > div { width: 100%; max-width: 380px; }
+
 .on-segment { display: grid; grid-template-columns: 1fr 1fr; background: var(--on-gray-soft); border-radius: 12px; padding: 4px; margin: 22px 0; }
 .on-segment button { all: unset; box-sizing: border-box; text-align: center; padding: 13px; border-radius: 9px; font-weight: 600; color: var(--on-muted); cursor: pointer; }
 .on-segment button.is-active { background: #fff; color: var(--on-text); }
@@ -267,6 +268,12 @@ ion-toggle.on-toggle { --track-background: #8e98ae; --track-background-checked: 
 .on-side-top, .on-side-toggle { display: none; }
 .on-main-layout { padding: 0; }
 /* .on-side--hide { transform: translateX(0px); } */
+
+.on-sync-screen__form { display: flex; justify-content: center; align-items: center; padding: 48px 20%; }
+.on-sync-screen__form .on-field { display: flex; flex-flow: column; gap: 10px;}
+.on-sync-screen__form .on-label { color: white; }
+.on-sync-screen__form .on-input { width: 300px; }
+
 
 .on-button-top {
   display: flex;

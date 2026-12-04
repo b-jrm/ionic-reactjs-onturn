@@ -254,9 +254,7 @@ export class JornadaService {
         AND (
           j.dias LIKE '%' ||  m.dia_actual || '%'
         )
-
         -- Validar horario
-        
         AND (
           (
             time(j.hora_inicio) < time(j.hora_fin)

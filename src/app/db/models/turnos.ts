@@ -37,6 +37,15 @@ export interface TurnoCreate {
 }
 
 /**
+ * Datos necesarios para validar la siguiente secuencia de turnos.
+ */
+export interface SequenceFilter {
+  jornada_id: number;
+  sucursal_id?: number;
+  tipo_id?: number;
+}
+
+/**
  * Datos permitidos para actualizar un Turno.
  */
 export interface TurnoUpdate {
@@ -125,6 +134,7 @@ export class TurnoService {
         t.jornada_id,
         t.puesto_id,
         t.cliente_id,
+        t.tipo_id,
         t.activo 
       FROM turnos t WHERE t.turno_id = ?`,
       [id]
@@ -134,13 +144,22 @@ export class TurnoService {
   }
 
   /**
-   * Obtener un puesto por ID.
+   * Validar el turno por ID.
    */
   async getValidForClient(id: number): Promise<Turno | null> {
     await this.db.init();
 
+    const now = new Date();
+    const numberDay = now.getDay();
+    const hour = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
     const result = await this.db.query(
-      `SELECT 
+      `WITH momento AS (
+        SELECT
+          ? AS hora_actual,
+          ? AS dia_actual
+      )
+      SELECT 
         t.turno_id AS id, 
         t.secuencia,
         t.fecha,
@@ -150,14 +169,125 @@ export class TurnoService {
         t.fecha_atencion,
         t.fecha_finalizado,
         t.jornada_id,
+        j.sucursal_id, 
         t.puesto_id,
         t.cliente_id,
+        t.tipo_id,
         t.activo 
-      FROM turnos t WHERE t.turno_id = ?`,
-      [id]
+      FROM turnos t 
+        JOIN jornadas j ON j.jornada_id = t.jornada_id AND j.activo = 1 
+        JOIN clientes c ON c.cliente_id = t.cliente_id 
+
+      CROSS JOIN momento m
+
+        WHERE
+          t.turno_id = ? 
+          AND t.activo = 1 
+          AND t.fecha_finalizado IS NULL
+          AND t.fecha_cancelado IS NULL
+          -- Validar día de inicio de la jornada
+          AND (
+            j.dias LIKE '%' ||  m.dia_actual || '%'
+          )
+          -- Validar horario
+          AND (
+            (
+              time(j.hora_inicio) < time(j.hora_fin)
+              AND time(m.hora_actual)
+                BETWEEN time(j.hora_inicio) AND time(j.hora_fin)
+            )
+            OR
+            (
+              time(j.hora_inicio) > time(j.hora_fin)
+              AND (
+                time(m.hora_actual) >= time(j.hora_inicio)
+                OR time(m.hora_actual) <= time(j.hora_fin)
+              )
+            )
+          ) 
+        `,
+      [hour, numberDay, id]
     );
 
+    if(result[0]){
+      const allSequences = await this.allSequence({
+        jornada_id: result[0].jornada_id,
+        sucursal_id: result[0].sucursal_id,
+        tipo_id: result[0].tipo_id,
+      });
+      console.log( "turno.getValidForClient.allSequences", allSequences );
+    }
+
     return result[0] ?? null;
+  }
+
+  /**
+   * Validar los turnos por ID de jornada.
+   */
+  async getAllValidByJornada(id: number): Promise<Turno[] | null> {
+    await this.db.init();
+
+    const now = new Date();
+    const numberDay = now.getDay();
+    const hour = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const result = await this.db.query(
+      `WITH momento AS (
+        SELECT
+          ? AS hora_actual,
+          ? AS dia_actual
+      )
+      SELECT 
+        t.turno_id AS id, 
+        t.secuencia,
+        t.fecha,
+        t.estado,
+        t.fecha_inicio,
+        t.fecha_llamado,
+        t.fecha_atencion,
+        t.fecha_finalizado,
+        t.jornada_id,
+        j.sucursal_id, 
+        t.puesto_id,
+        t.cliente_id,
+        t.tipo_id,
+        t.activo 
+      FROM turnos t 
+        JOIN jornadas j ON j.jornada_id = t.jornada_id AND j.activo = 1 
+        JOIN clientes c ON c.cliente_id = t.cliente_id 
+
+      CROSS JOIN momento m
+
+        WHERE
+          t.turno_id = ? 
+          AND t.activo = 1 
+          AND t.fecha_finalizado IS NULL
+          AND t.fecha_cancelado IS NULL
+          -- Validar día de inicio de la jornada
+          AND (
+            j.dias LIKE '%' ||  m.dia_actual || '%'
+          )
+          -- Validar horario
+          AND (
+            (
+              time(j.hora_inicio) < time(j.hora_fin)
+              AND time(m.hora_actual)
+                BETWEEN time(j.hora_inicio) AND time(j.hora_fin)
+            )
+            OR
+            (
+              time(j.hora_inicio) > time(j.hora_fin)
+              AND (
+                time(m.hora_actual) >= time(j.hora_inicio)
+                OR time(m.hora_actual) <= time(j.hora_fin)
+              )
+            )
+          ) 
+        `,
+      [hour, numberDay, id]
+    );
+
+    return result ?? null;
   }
 
   async getNextId(): Promise<number> {
@@ -167,6 +297,84 @@ export class TurnoService {
     );
 
     return next[0].id ?? 1;
+  }
+
+  /**
+   * Obtener todas las secuencias de turnos de una jornada y sucursal.
+   */
+  async allSequence(filter: SequenceFilter): Promise<any> {
+    
+    await this.db.init();
+
+    if(filter.jornada_id > 0){
+      const result = await this.db.query(
+        `SELECT 
+            t.turno_id AS id, 
+            t.fecha,
+            tp.prefijo,
+            t.secuencia,
+            tp.prefijo || printf('%03d', t.secuencia) AS turno,  
+            CASE 
+                WHEN t.fecha_atencion IS NOT NULL 
+                    AND t.fecha_finalizado IS NULL 
+                THEN true
+                ELSE false
+            END AS enAtencion,
+            CASE 
+                WHEN t.puesto_id IS NOT NULL  
+                THEN (SELECT nombre FROM puestos WHERE puesto_id = t.puesto_id LIMIT 1)
+                ELSE ''
+            END AS enPuesto
+          FROM turnos t
+            JOIN jornadas j ON j.jornada_id = t.jornada_id AND j.activo = 1 
+            JOIN sucursales s ON s.sucursal_id = j.sucursal_id AND s.activo = 1
+            JOIN tipos tp ON tp.tipo_id = t.tipo_id AND tp.activo = 1
+          WHERE 
+            j.jornada_id = ?
+          ORDER BY t.fecha 
+        `,
+        [
+          filter.jornada_id,
+        ]
+      );
+      // console.log("allSequence.result", result);
+      return result;
+    }
+
+    return [];
+
+  }
+
+  /**
+   * Obtener la siguiente secuencia de turnos.
+   */
+  async nextSequence(filter: SequenceFilter): Promise<number> {
+    
+    await this.db.init();
+
+    const next = await this.db.query(
+      `SELECT 
+          MAX(t.secuencia) + 1 AS sequence,
+          IFNULL(tp.secuencia_inicial, 1) AS init_sequence
+        FROM turnos t
+          JOIN jornadas j ON j.jornada_id = t.jornada_id AND j.activo = 1 
+          JOIN sucursales s ON s.sucursal_id = j.sucursal_id AND s.activo = 1
+          JOIN tipos tp ON tp.tipo_id = t.tipo_id AND tp.activo = 1
+        WHERE 
+          j.jornada_id = ?
+          AND s.sucursal_id = ?
+          AND tp.tipo_id = ?
+      `,
+      [
+        filter.jornada_id,
+        filter.sucursal_id,
+        filter.tipo_id,
+      ]
+    );
+
+    console.log("nextSequence.next", next);
+    return next[0].sequence ?? next[0].init_sequence ?? 1;
+
   }
 
   /**
@@ -188,7 +396,15 @@ export class TurnoService {
         data.cliente_id = clientId;
     }
 
-    if( data.cliente_id > 0 ){
+    // Validar y crear la sguiente secuencia
+    const nextSecuence = await this.nextSequence({
+      jornada_id: data.jornada_id,
+      sucursal_id: data.sucursal_id,
+      tipo_id: data.tipo_id,
+    });
+    console.log( "turno.create.nextSecuence", nextSecuence );
+
+    if( data.cliente_id > 0 && nextSecuence > 0 ){
         const result = await this.db.run(
             `INSERT INTO turnos (
                 secuencia,
@@ -200,7 +416,7 @@ export class TurnoService {
                 cliente_id
             ) VALUES (?, datetime('now', 'localtime'), 'creado', datetime('now', 'localtime'), ?, ?, ?)`,
             [
-                1,
+                nextSecuence,
                 data.tipo_id,
                 data.jornada_id,
                 data.cliente_id
@@ -267,13 +483,37 @@ export class TurnoService {
     values.push(id);
 
     const result = await this.db.run(
-      `UPDATE puestos
+      `UPDATE turnos
        SET ${fields.join(', ')}
        WHERE puesto_id = ?`,
       values
     );
 
     return result.changes > 0;
+  }
+
+  /**
+   * Cancelar un turno.
+   */
+  async cancel(id: number): Promise<boolean> {
+    
+    if(id > 0){
+
+      await this.db.init();
+
+      const result = await this.db.run(
+        `UPDATE turnos SET fecha_cancelado = datetime('now'), activo = 0 
+          WHERE (fecha_llamado IS NULL OR fecha_atencion IS NULL) AND turno_id = ?`,
+        [id]
+      );
+
+      console.log("cancel("+id+").result", result);
+      return result.changes > 0;
+
+    }
+    
+    return false;
+
   }
 
   /**

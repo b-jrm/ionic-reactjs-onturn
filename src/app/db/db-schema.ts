@@ -70,6 +70,17 @@ export const MIGRATIONS: Migration[] = [
         activo INTEGER NOT NULL DEFAULT 1
       );
 
+      CREATE TABLE IF NOT EXISTS pantallas (
+        pantalla_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL,
+        fecha TEXT NOT NULL,
+        code TEXT UNIQUE NOT NULL,
+        jornada_id INTEGER REFERENCES jornadas(jornada_id) ON DELETE SET NULL,
+        token TEXT NULL DEFAULT NULL,
+        ultima_conexion TEXT NULL DEFAULT NULL,
+        activo INTEGER NOT NULL DEFAULT 1
+      );
+
       CREATE TABLE IF NOT EXISTS puestos (
         puesto_id INTEGER PRIMARY KEY AUTOINCREMENT,
         nombre TEXT NOT NULL,
@@ -88,6 +99,7 @@ export const MIGRATIONS: Migration[] = [
         fecha_llamado TEXT NULL DEFAULT NULL,
         fecha_atencion TEXT NULL DEFAULT NULL,
         fecha_finalizado TEXT NULL DEFAULT NULL,
+        fecha_cancelado TEXT NULL DEFAULT NULL,
         tipo_id INTEGER REFERENCES tipos(tipo_id) ON DELETE SET NULL,
         jornada_id INTEGER REFERENCES jornadas(jornada_id) ON DELETE SET NULL,
         puesto_id INTEGER REFERENCES puestos(puesto_id) ON DELETE SET NULL,
@@ -124,6 +136,12 @@ export const MIGRATIONS: Migration[] = [
         ('Jornada Única', '08:00:00', '23:00:00', '1|2|3|4|5', '1|2|3', (SELECT sucursal_id FROM sucursales WHERE nombre = 'Sede Norte' LIMIT 1)),
         ('Jornada Única', '08:00:00', '23:00:00', '1|2|3|4|5', '1|2|3', (SELECT sucursal_id FROM sucursales WHERE nombre = 'Sede Cali' LIMIT 1)),
         ('Jornada Única', '08:00:00', '23:00:00', '1|2|3|4|5', '1|2|3', (SELECT sucursal_id FROM sucursales WHERE nombre = 'Sede Medellín' LIMIT 1));
+
+      INSERT OR IGNORE INTO pantallas (nombre, fecha, code, jornada_id) VALUES 
+        ('Pantalla Sala', datetime('now', 'localtime'), 'SCR-001', (SELECT jornada_id FROM jornadas WHERE nombre = 'Jornada Única' AND sucursal_id = (SELECT sucursal_id FROM sucursales WHERE nombre = 'Sede Centro' LIMIT 1) LIMIT 1)),
+        ('Pantalla Sala', datetime('now', 'localtime'), 'SCR-002', (SELECT jornada_id FROM jornadas WHERE nombre = 'Jornada Única' AND sucursal_id = (SELECT sucursal_id FROM sucursales WHERE nombre = 'Sede Norte' LIMIT 1) LIMIT 1)),
+        ('Pantalla Sala', datetime('now', 'localtime'), 'SCR-003', (SELECT jornada_id FROM jornadas WHERE nombre = 'Jornada Única' AND sucursal_id = (SELECT sucursal_id FROM sucursales WHERE nombre = 'Sede Cali' LIMIT 1) LIMIT 1)),
+        ('Pantalla Sala', datetime('now', 'localtime'), 'SCR-004', (SELECT jornada_id FROM jornadas WHERE nombre = 'Jornada Única' AND sucursal_id = (SELECT sucursal_id FROM sucursales WHERE nombre = 'Sede Medellín' LIMIT 1) LIMIT 1));
 
       INSERT OR IGNORE INTO puestos (nombre, numero, sucursal_id, usuario_id) VALUES 
         ('Caja', 1, (SELECT sucursal_id FROM sucursales WHERE nombre = 'Sede Centro' LIMIT 1), (SELECT usuario_id FROM usuarios WHERE correo_electronico = 'operator1@onturn.co' LIMIT 1)),
