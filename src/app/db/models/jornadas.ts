@@ -14,9 +14,21 @@ export interface Jornada {
   activo: number;
 }
 
+export interface JornadaPuesto {
+  id: number; // ID Jornada
+  nombre_jornada: string;
+  puesto_id: number;
+  nombre_puesto: string;
+  hora_inicio: string;
+  hora_fin: string;
+  sucursal_id: number;
+  nombre_sucursal: string;
+}
+
 export interface JornadaUnique {
   id: number;
   nombre: string;
+  dias: number[];
   tipos: number[];
 }
 
@@ -139,6 +151,70 @@ export class JornadaService {
         activo 
       FROM jornadas WHERE puesto_id = ?`,
       [id]
+    );
+
+    return result[0] ?? null;
+  }
+
+  /**
+   * Obtener una jornada por ID de operador (Cuando ingresa un operador, se valida que tenga una joranada actual activo dentro del horario establecido).
+   */
+  async getDataByOperator(id: number): Promise<JornadaPuesto> {
+    
+    const now = new Date();
+    const numberDay = now.getDay();
+
+    // Hora local en formato HH:mm
+    const hour = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const daysTxt = [ 'Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado', 'Domingo' ];
+    console.log("sucursal("+id+")-dayTxt("+numberDay+")",daysTxt[numberDay]+" - "+hour);
+
+    await this.db.init();
+
+    const result = await this.db.query(
+      `WITH momento AS (
+        SELECT
+          ? AS hora_actual,
+          ? AS dia_actual
+      )
+      SELECT
+        p.puesto_id,
+        p.nombre || ' ' || p.numero AS nombre_puesto,
+        j.jornada_id AS id, 
+        j.nombre AS nombre_jornada,
+        j.hora_inicio,
+        j.hora_fin,
+        s.sucursal_id,
+        s.nombre AS nombre_sucursal,
+
+      FROM puestos p CROSS JOIN momento m
+
+          JOIN sucursales s ON s.sucursal_id = p.sucursal_id AND s.activo = 1
+
+          JOIN jornadas j ON j.sucursal_id = s.sucursal_id AND j.activo = 1
+            -- Validar día de inicio de la jornada
+            AND j.dias LIKE '%' ||  m.dia_actual || '%'
+            -- Validar horario
+            AND (
+              (
+                time(j.hora_inicio) < time(j.hora_fin)
+                AND time(m.hora_actual)
+                  BETWEEN time(j.hora_inicio) AND time(j.hora_fin)
+              )
+              OR
+              (
+                time(j.hora_inicio) > time(j.hora_fin)
+                AND (
+                  time(m.hora_actual) >= time(j.hora_inicio)
+                  OR time(m.hora_actual) <= time(j.hora_fin)
+                )
+              )
+            )
+
+        WHERE usuario_id = ?
+      `,
+      [hour, numberDay, id]
     );
 
     return result[0] ?? null;
@@ -281,6 +357,7 @@ export class JornadaService {
       // console.log("r",r);
       
       if(typeof r.tipos === 'string') r.tipos = String(r.tipos).split("|").map(Number);
+      if(typeof r.dias === 'string') r.dias = String(r.dias).split("|").map(Number);
 
       return {
         ...r,
@@ -343,7 +420,7 @@ export class JornadaService {
         data.tipos.join('|')
       ]
     );
-    console.log("result", result);
+    console.log("create.result", result);
     return result.lastId;
   }
 
@@ -382,12 +459,12 @@ export class JornadaService {
 
     if (data.dias !== undefined) {
       fields.push('dias = ?');
-      values.push(data.dias);
+      values.push(data.dias.join('|'));
     }
 
     if (data.tipos !== undefined) {
       fields.push('tipos = ?');
-      values.push(data.tipos);
+      values.push(data.tipos.join('|'));
     }
 
     if (data.activo !== undefined) {

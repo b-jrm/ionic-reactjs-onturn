@@ -117,7 +117,7 @@ const SalaDisplay: React.FC = () => {
       isScreenSync = await ModelScreen.getValidateCode(code);
     console.log("isScreenSync", isScreenSync);
     if( !isScreenSync ){
-      showToast('Denegado, Consute con el administrador', 'danger');
+      showToast('Denegado, Consulte con el administrador', 'danger');
       return;
     }
 

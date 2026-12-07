@@ -1,5 +1,6 @@
 
 import { sqliteService } from '../sqlite.service';
+
 /**
  * Modelo de datos de un usuario.
  */
@@ -8,6 +9,14 @@ export interface Usuario {
   correo_electronico: string;
   perfil_id: number;
   activo: number;
+  rol: string;
+}
+
+export interface AuthUser {
+  id: number;
+  correo_electronico: string;
+  perfil_id: number;
+  rol: string;
 }
 
 /**
@@ -49,16 +58,20 @@ export class UsuarioService {
       return await this.db.query(
         `SELECT 
           ${columns}
-        FROM usuarios` // ORDER BY usuario_id DESC
+        FROM usuarios u
+          JOIN perfiles p ON p.perfil_id = u.perfil_id` // ORDER BY usuario_id DESC
       );
     }else{
       return await this.db.query(
         `SELECT 
-          usuario_id AS id, 
-          correo_electronico,
-          perfil_id,
-          activo 
-        FROM usuarios` // ORDER BY usuario_id DESC
+          u.usuario_id AS id, 
+          u.correo_electronico,
+          u.perfil_id,
+          p.nombre AS rol,
+          u.activo 
+        FROM usuarios u
+          JOIN perfiles p ON p.perfil_id = u.perfil_id
+        ` // ORDER BY usuario_id DESC
       );
     }
 
@@ -73,11 +86,14 @@ export class UsuarioService {
 
     return await this.db.query( // <Usuario>
       `SELECT
-        usuario_id AS id, 
-        correo_electronico,
-        perfil_id,
-        activo 
-      FROM usuarios WHERE activo = 1 ORDER BY correo_electronico ASC`
+        u.usuario_id AS id, 
+        u.correo_electronico,
+        u.perfil_id,
+        p.nombre AS rol,
+        u.activo 
+      FROM usuarios u
+          JOIN perfiles p ON p.perfil_id = u.perfil_id
+        WHERE u.activo = 1 ORDER BY u.correo_electronico ASC`
     );
   }
 
@@ -89,18 +105,21 @@ export class UsuarioService {
 
     const result = await this.db.query(
       `SELECT
-        usuario_id AS id, 
-        correo_electronico,
-        perfil_id,
-        activo 
-      FROM usuarios WHERE usuario_id = ?`,
+        u.usuario_id AS id, 
+        u.correo_electronico,
+        u.perfil_id,
+        p.nombre AS rol,
+        u.activo 
+      FROM usuarios u
+          JOIN perfiles p ON p.perfil_id = u.perfil_id 
+        WHERE u.usuario_id = ?`,
       [id]
     );
 
     return result[0] ?? null;
   }
 
-  async getAuth(user: string, pass: string, prof: string): Promise<number> {
+  async getAuth(user: string, pass: string, prof: string): Promise<AuthUser | null> {
     await this.db.init();
 
     // console.log("user", user);
@@ -111,10 +130,14 @@ export class UsuarioService {
 
     const result = await this.db.query(
       `SELECT
-        u.usuario_id AS id
-        FROM usuarios u
-        INNER JOIN perfiles p ON p.perfil_id = u.perfil_id
-        WHERE u.activo = 1 AND u.correo_electronico = ? AND p.nombre = ? AND u.clave = ?`, // u.correo_electronico = ? AND AND p.nombre = ? 
+        u.usuario_id AS id, 
+        u.correo_electronico,
+        u.perfil_id, 
+        p.nombre AS rol
+      FROM usuarios u
+          INNER JOIN perfiles p ON p.perfil_id = u.perfil_id
+        WHERE u.activo = 1 AND u.correo_electronico = ? AND p.nombre = ? AND u.clave = ?
+      `, // u.correo_electronico = ? AND AND p.nombre = ? 
       [user, prof, pass]
     );
 
@@ -126,7 +149,7 @@ export class UsuarioService {
     // });
     // console.log("result.getAuth", isAuth);
     
-    return result[0]?.id || 0;
+    return result[0] || null;
   }
 
   async getNextId(): Promise<number> {

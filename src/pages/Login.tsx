@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 
 import { APP, ENV } from '../../config/environment';
 import { Model as ModelUsuario } from '../app/db/models/usuarios';
+import { useAuth } from '../auth/useAuth';
 import { inputValue } from '../utils/ionValue';
 
 type Rol = 'Operador' | 'Administrador';
@@ -24,17 +25,27 @@ const Login: React.FC = () => {
       });
   }, [rol, usuario, password, error]);
   
-  const ingresar = () => {
+  const { login } = useAuth();
+
+  const ingresar = async () => {
     setError('');
-    // TODO: reemplazar por la autenticación real
-    ModelUsuario.getAuth(usuario, password, rol).then(isAuth => {
-        // console.log("Autenticado:", isAuth);
-        if(isAuth) history.push(rol === 'Administrador' ? '/manage/users' : '/operador');
-        else{
-          setError('Credenciales incorrectas');
-          return;
-        }
-    });
+    const isAuth = await ModelUsuario.getAuth(usuario, password, rol);
+    console.log("isAuth", isAuth);
+    if(isAuth){
+
+      await login({
+          id: isAuth.id,
+          correo_electronico: isAuth.correo_electronico,
+          perfil_id: isAuth.perfil_id,
+          rol: isAuth.rol
+      });
+
+      history.push(rol === 'Administrador' ? '/manage' : '/operador');
+
+    }else{
+      setError('Credenciales incorrectas');
+      return;
+    }
 
   };
 

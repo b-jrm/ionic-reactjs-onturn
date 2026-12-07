@@ -4,6 +4,7 @@ import { arrowUpOutline } from 'ionicons/icons';
 import type { ReactNode } from 'react';
 import { useState, useEffect, useRef } from 'react';
 
+import { useAuth } from '../auth/useAuth';
 import { ScrollService } from '../utils/ScrollService';
 
 export interface NavItem {
@@ -59,6 +60,13 @@ const SideLayout: React.FC<Props> = ({ items, activePath, user, userOnTop, child
 
   }, []);
 
+  const { logout } = useAuth();
+
+  const handleLogout = async (): Promise<void> => {
+      await logout();
+      history.push('/login', 'root', 'replace');
+  };
+
   const userCard = (
     <div className="on-user">
       <strong>{user.name}</strong>
@@ -96,7 +104,11 @@ const SideLayout: React.FC<Props> = ({ items, activePath, user, userOnTop, child
         </nav>
         <div className="on-side__spacer" />
         {!userOnTop && userCard}
-        <button className="on-side__logout" onClick={() => history.push('/login')}>
+        <button className="on-side__logout" onClick={(e) => {
+            e.currentTarget.blur(); // Quitar el foco del botón
+            handleLogout();
+          }
+        }>
           Cerrar sesión
         </button>
       </aside>

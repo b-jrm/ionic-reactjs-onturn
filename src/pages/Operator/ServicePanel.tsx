@@ -1,14 +1,18 @@
 // src/pages/operador/PanelAtencion.tsx
 // Vista responsive: sidebar en escritorio, encabezado oscuro en móvil.
 import { IonButton, IonContent, IonPage } from '@ionic/react';
+import { useState, useEffect } from 'react';
 
+import { Model as ModelJornada } from '../../app/db/models/jornadas';
+import { useAuth } from '../../auth/useAuth';
 import SideLayout from '../../components/SideLayout';
 import type { NavItem } from '../../components/SideLayout';
 
+
 const operadorNav: NavItem[] = [
-  { label: 'Atención', to: '/operador' },
-  { label: 'Historial de hoy', to: '/operador/historial' },
-  { label: 'Mi perfil', to: '/operador/perfil' },
+  { label: 'Panel de Turnos', to: '/operador' },
+  { label: 'Historial', to: '/operador/historial' },
+  // { label: 'Mi perfil', to: '/operador/perfil' },
 ];
 
 const COLA = [
@@ -20,7 +24,52 @@ const COLA = [
   { codigo: 'G-048', tipo: 'General', min: 1 },
 ];
 
+interface JornadaPuesto {
+  id: number; // ID Jornada
+  nombre_jornada: string;
+  puesto_id: number;
+  nombre_puesto: string;
+  hora_inicio: string;
+  hora_fin: string;
+  sucursal_id: number;
+  nombre_sucursal: string;
+}
+
 const PanelAtencion: React.FC = () => {
+
+  const { user, isAuthenticated, hasRole } = useAuth();
+
+  console.log("user?.id", user?.id);
+  console.log("user?.rol", user?.rol);
+  console.log("isAuthenticated", isAuthenticated);
+  console.log("hasRole", hasRole);
+
+  const [jornada, setJornada] = useState<JornadaPuesto | null>(null);
+
+  const cargarData = async () => {
+    try {
+      if (!user?.id) return;
+      const dataJornada = await ModelJornada.getDataByOperator(user.id);
+      console.log("dataJornada", dataJornada);
+      setJornada(dataJornada);
+    } catch (error) {
+      console.error('Error al cargar los datos:', error);
+    }
+  };
+
+  useEffect(() => {
+    const cargar = async () => {
+      await cargarData();
+    };
+
+    if (!isAuthenticated || !user?.id) return;
+    void cargar();
+
+    console.log("jornada", jornada);
+
+  }, [isAuthenticated, user?.id]);
+
+
   // TODO: conectar con el estado real del turno en curso
   const actual = { codigo: 'G-043', tipo: 'Atención general', tiempo: '04:12' };
 

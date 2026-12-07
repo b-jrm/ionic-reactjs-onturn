@@ -17,6 +17,8 @@ import '@ionic/react/css/display.css';
 import './theme/onturn.css';
 
 // import { sqliteService } from './app/db/sqlite.service';
+import { AuthProvider } from './auth/AuthProvider';
+import ProtectedRoute from './auth/ProtectedRoute';
 import Debug from './components/Debug';
 import { ToastProvider } from './context/ToastProvider';
 import Branches from './pages/Admin/Branches';
@@ -54,38 +56,103 @@ const App: React.FC = () => {
 
   return (
     <IonApp>
-      <ToastProvider>
-        <IonContent scrollY={true}>
-          <IonReactRouter>
-            <IonRouterOutlet>
-              <Route path="/login" component={Login} />
-              {/* Administrador */}
-              <Route exact path="/manage"><Redirect to="/login" /></Route>
-              <Route path="/manage/dashboard" component={Dashboard} />
-              <Route path="/manage/monitoring" component={Monitoring} />
-              <Route path="/manage/positions" component={Positions} />
-              <Route path="/manage/workdays" component={Workdays} />
-              <Route path="/manage/branches" component={Branches} />
-              <Route path="/manage/services" component={Services} />
-              <Route path="/manage/users" component={Users} />
-              <Route path="/manage/reports" component={Reports} />
+      <AuthProvider>
+        <ToastProvider>
+          <IonContent scrollY={true}>
+            <IonReactRouter>
+              <IonRouterOutlet>
+                <Route path="/login" component={Login} />
 
-              {/* Operador */}
-              <Route path="/operador" component={ServicePanel} />
+                {/* Administrador */}
 
-              {/* Cliente (sin cuenta) */}
-              <Route path="/turn/request" component={RequestTurn} />
-              <Route path="/turn/me" component={MyTurn} />
+                <Route exact path="/manage">
+                  <ProtectedRoute roles={['Administrador']}>
+                      <Dashboard />
+                  </ProtectedRoute>
+                </Route>
 
-              {/* Pantalla pública */}
-              <Route path="/room" component={RoomScreen} />
+                <Route exact path="/manage/dashboard">
+                  <ProtectedRoute roles={['Administrador']}>
+                      <Dashboard />
+                  </ProtectedRoute>
+                </Route>
 
-              <Route exact path="/"><Redirect to="/login" /></Route>
-            </IonRouterOutlet>
-          </IonReactRouter>
-          <Debug/>
-        </IonContent>
-      </ToastProvider>
+                <Route exact path="/manage/monitoring">
+                  <ProtectedRoute roles={['Administrador']}>
+                      <Monitoring />
+                  </ProtectedRoute>
+                </Route>
+
+                <Route exact path="/manage/positions">
+                  <ProtectedRoute roles={['Administrador']}>
+                      <Positions />
+                  </ProtectedRoute>
+                </Route>
+
+                <Route exact path="/manage/workdays">
+                  <ProtectedRoute roles={['Administrador']}>
+                      <Workdays />
+                  </ProtectedRoute>
+                </Route>
+
+                <Route exact path="/manage/branches">
+                  <ProtectedRoute roles={['Administrador']}>
+                      <Branches />
+                  </ProtectedRoute>
+                </Route>
+
+                <Route exact path="/manage/services">
+                  <ProtectedRoute roles={['Administrador']}>
+                      <Services />
+                  </ProtectedRoute>
+                </Route>
+
+                <Route exact path="/manage/users">
+                  <ProtectedRoute roles={['Administrador']}>
+                      <Users />
+                  </ProtectedRoute>
+                </Route>
+
+                <Route exact path="/manage/reports">
+                  <ProtectedRoute roles={['Administrador']}>
+                      <Reports />
+                  </ProtectedRoute>
+                </Route>
+
+                {/* Operador */}
+                <Route exact path="/operador">
+                  <ProtectedRoute roles={['Operador']}>
+                      <ServicePanel />
+                  </ProtectedRoute>
+                </Route>
+
+                {/* Cliente (sin cuenta) */}
+                <Route path="/turn" component={RequestTurn} />
+                <Route path="/turn/request" component={RequestTurn} />
+                <Route path="/turn/me" component={MyTurn} />
+
+                {/* <Route exact path="/turn/request">
+                  <ProtectedRoute roles={['Cliente']}>
+                      <RequestTurn />
+                  </ProtectedRoute>
+                </Route>
+
+                <Route exact path="/turn/me">
+                  <ProtectedRoute roles={['Cliente']}>
+                      <MyTurn />
+                  </ProtectedRoute>
+                </Route> */}
+
+                {/* Pantalla pública */}
+                <Route path="/room" component={RoomScreen} />
+
+                <Route exact path="/"><Redirect to="/login" /></Route>
+              </IonRouterOutlet>
+            </IonReactRouter>
+            <Debug/>
+          </IonContent>
+        </ToastProvider>
+      </AuthProvider>
     </IonApp>
   );
 };
