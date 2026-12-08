@@ -105,6 +105,7 @@ ion-input.on-input {
 .on-user strong { display: block; font-size: 15px; }
 .on-user span { font-size: 13px; color: #b6c0d6; }
 .on-side__logout { all: unset; cursor: pointer; padding: 14px 12px; font-weight: 600; color: #dbe2f0; }
+.on-empty__logout { all: unset; cursor: pointer; padding: 14px 12px; font-weight: 600; color: #123271; border: 2px solid #123271; border-radius: 7px; }
 .on-main { padding: 24px 28px 40px; min-width: 0; }
 .on-main__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 18px; }
 
@@ -303,7 +304,7 @@ ion-toggle.on-toggle { --track-background: #8e98ae; --track-background-checked: 
     background: var(--on-navy); 
     padding: 13px; 
     border-radius: 0px 7px 7px 0px; 
-    top: -15px; 
+    top: 5px; 
     right: -55px;
     border: 5px white solid;
     border-left: none;

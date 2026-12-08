@@ -1,51 +1,41 @@
 
+import { useIonRouter } from '@ionic/react';
 import type { ReactNode } from 'react';
-import { Redirect } from 'react-router-dom';
+import { useEffect } from 'react';
 
 import { useAuth } from './useAuth';
 
-interface Props {
-    children: ReactNode;
-    roles?: string[];
+interface ProtectedRouteProps {
+  children: ReactNode;
+  roles?: string[];
 }
 
-const ProtectedRoute: React.FC<Props> = ({
-    children,
-    roles
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
+  children,
+  roles
 }) => {
+  const router = useIonRouter();
+  const { user, loading, isAuthenticated } = useAuth();
 
-    const { user, loading, isAuthenticated, hasRole } = useAuth();
+  const hasAccess =
+    isAuthenticated &&
+    !!user &&
+    (!roles || roles.includes(user.rol));
 
-    // console.log("protected.route.user", user);
+  useEffect(() => {
+    if (loading) return;
 
-    // Esperar a recuperar la sesión
-    if (loading) {
-        return null;
+    if (!isAuthenticated || !user || !hasAccess) {
+      router.push('/login', 'root', 'replace');
     }
+  }, [loading, isAuthenticated, user, hasAccess, router]);
 
-    // Usuario sin sesión
-    if (!isAuthenticated) {
-        return <Redirect to="/login" />;
-    }
+  // Esperar a que se complete la validación
+  if (loading || !hasAccess) {
+    return null;
+  }
 
-    // Usuario sin permisos para esta ruta
-    if (roles && !hasRole(roles)) {
-        return <Redirect to="/login" />;
-    }
-
-    if (user?.rol === 'Administrador') {
-        return <Redirect to="/manage" />;
-    }
-
-    if (user?.rol === 'Operador') {
-        return <Redirect to="/operador" />;
-    }
-
-    if (user?.rol === 'Cliente') {
-        return <Redirect to="/turn" />;
-    }
-
-    return <>{children}</>;
+  return <>{children}</>;
 };
 
 export default ProtectedRoute;

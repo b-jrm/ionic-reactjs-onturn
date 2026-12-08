@@ -31,21 +31,22 @@ const Login: React.FC = () => {
     setError('');
     const isAuth = await ModelUsuario.getAuth(usuario, password, rol);
     console.log("isAuth", isAuth);
-    if(isAuth){
 
-      await login({
-          id: isAuth.id,
-          correo_electronico: isAuth.correo_electronico,
-          perfil_id: isAuth.perfil_id,
-          rol: isAuth.rol
-      });
-
-      history.push(rol === 'Administrador' ? '/manage' : '/operador');
-
-    }else{
+    if (!isAuth){
       setError('Credenciales incorrectas');
       return;
     }
+
+      await login({
+          id: isAuth?.id ?? 0,
+          correo_electronico: isAuth?.correo_electronico ?? '',
+          perfil_id: isAuth?.perfil_id ?? 0,
+          rol: isAuth?.rol ?? ''
+      });
+
+      // console.log("registerLogin", registerLogin);
+
+      history.push((rol === 'Administrador' ? '/manage' : '/operador'), 'root', 'replace');
 
   };
 

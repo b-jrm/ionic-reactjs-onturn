@@ -186,9 +186,10 @@ export class JornadaService {
         j.hora_inicio,
         j.hora_fin,
         s.sucursal_id,
-        s.nombre AS nombre_sucursal,
+        s.nombre AS nombre_sucursal 
 
-      FROM puestos p CROSS JOIN momento m
+      FROM puestos p 
+        CROSS JOIN momento m
 
           JOIN sucursales s ON s.sucursal_id = p.sucursal_id AND s.activo = 1
 
@@ -212,7 +213,7 @@ export class JornadaService {
               )
             )
 
-        WHERE usuario_id = ?
+        WHERE p.activo = 1 AND p.usuario_id = ?
       `,
       [hour, numberDay, id]
     );

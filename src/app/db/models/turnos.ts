@@ -20,6 +20,28 @@ export interface Turno {
   activo: number;
 }
 
+export interface TurnoJornada {
+  id: number; // ID Turno
+  turno: string;
+  turnos: number[];
+}
+
+interface TurnoResumen {
+  id: number;
+  turno: string;
+  tipo: string;
+  estado: string;
+  fecha_turno: string;
+}
+
+interface ResumenTurnosJornada {
+  atendidos_hoy: number;
+  promedio_tiempo: string;
+  en_espera: number;
+  cola: TurnoResumen[];
+  atendiendo: null;
+}
+
 /**
  * Datos necesarios para crear un Turno.
  */
@@ -224,7 +246,7 @@ export class TurnoService {
   /**
    * Validar los turnos por ID de jornada.
    */
-  async getAllValidByJornada(id: number): Promise<Turno[] | null> {
+  async getAllTurnsByJornada(id: number): Promise<ResumenTurnosJornada | null> {
     await this.db.init();
 
     const now = new Date();
@@ -239,30 +261,39 @@ export class TurnoService {
       )
       SELECT 
         t.turno_id AS id, 
+        tip.prefijo,
         t.secuencia,
+        tip.nombre AS nombre_tipo,
+        tip.descripcion,
         t.fecha,
         t.estado,
         t.fecha_inicio,
         t.fecha_llamado,
         t.fecha_atencion,
         t.fecha_finalizado,
-        t.jornada_id,
-        j.sucursal_id, 
-        t.puesto_id,
+        IFNULL(t.puesto_id, 0) AS puesto_id,
         t.cliente_id,
-        t.tipo_id,
-        t.activo 
+        (
+          CASE
+            WHEN t.fecha_llamado IS NOT NULL
+              AND t.fecha_finalizado IS NOT NULL
+            THEN (
+              strftime('%s', t.fecha_finalizado) -
+              strftime('%s', t.fecha_llamado)
+            )
+            ELSE NULL
+          END
+        ) AS duracion_segundos
       FROM turnos t 
-        JOIN jornadas j ON j.jornada_id = t.jornada_id AND j.activo = 1 
+        JOIN tipos tip ON tip.tipo_id = t.tipo_id AND t.activo = 1 
+        JOIN jornadas j ON j.jornada_id = t.jornada_id AND j.activo = 1 AND j.jornada_id = ?  
         JOIN clientes c ON c.cliente_id = t.cliente_id 
-
       CROSS JOIN momento m
 
         WHERE
-          t.turno_id = ? 
-          AND t.activo = 1 
-          AND t.fecha_finalizado IS NULL
-          AND t.fecha_cancelado IS NULL
+          t.activo = 1 
+          -- AND t.fecha_finalizado IS NULL 
+          AND t.fecha_cancelado IS NULL 
           -- Validar día de inicio de la jornada
           AND (
             j.dias LIKE '%' ||  m.dia_actual || '%'
@@ -287,7 +318,82 @@ export class TurnoService {
       [hour, numberDay, id]
     );
 
-    return result ?? null;
+    console.log("getAllTurnsByJornada.result", result);
+
+    if (!result || result.length === 0) {
+      return {
+        atendidos_hoy: 0,
+        promedio_tiempo: '00:00',
+        en_espera: 0,
+        cola: [],
+        atendiendo: null
+      };
+    }
+    
+    // 1. Construir la lista de turnos
+    const turnos: TurnoResumen[] = result.map((r: any) => ({
+      id: r.id,
+      turno: `${r.prefijo}${String(r.secuencia).padStart(3, '0')}`,
+      tipo: r.nombre_tipo,
+      estado: r.estado,
+      fecha_turno: r.fecha
+    }));
+
+    // 2. Calcular cantidad de turnos atendidos
+    const atendidos = result.filter(
+      (r: any) => r.fecha_finalizado !== null
+    );
+
+    // 3. Calcular cantidad de turnos en espera
+    const enEspera = result.filter(
+      (r: any) =>
+        r.fecha_finalizado === null &&
+        r.fecha_llamado === null && 
+        r.fecha_atencion === null
+    );
+
+    // 4. Calcular promedio de atención en segundos
+    const duraciones = atendidos
+      .map((r: any) => Number(r.duracion_segundos))
+      .filter((segundos: number) =>
+        Number.isFinite(segundos) && segundos >= 0
+      );
+
+    const promedioSegundos = duraciones.length > 0
+      ? duraciones.reduce(
+          (total: number, segundos: number) => total + segundos,
+          0
+        ) / duraciones.length
+      : 0;
+
+    // 5. Convertir promedio a HH:mm
+    const minutos = Math.floor(promedioSegundos / 60);
+
+    const promedio = `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+      
+    // 6. Obtener el turno actual en atención
+    const enAtencion = result.find(
+      (r: any) =>
+        r.fecha_atencion !== null &&
+        r.fecha_llamado !== null && 
+        r.fecha_finalizado === null
+    );
+
+    // 7. Construir resumen
+    const turns: ResumenTurnosJornada = {
+      atendidos_hoy: atendidos.length,
+      promedio_tiempo: promedio,
+      en_espera: enEspera.length,
+      cola: turnos,
+      atendiendo: enAtencion
+    };
+
+    console.log('Resumen de turnos:', turns);
+
+    
+    console.log("turns", turns);
+
+    return turns ?? null;
   }
 
   async getNextId(): Promise<number> {
