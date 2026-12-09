@@ -22,7 +22,7 @@ import ProtectedRoute from './auth/ProtectedRoute';
 import Debug from './components/Debug';
 import { ToastProvider } from './context/ToastProvider';
 import Branches from './pages/Admin/Branches';
-import Dashboard from './pages/Admin/Dashboard';
+// import Dashboard from './pages/Admin/Dashboard';
 import Monitoring from './pages/Admin/Monitoring';
 import Positions from './pages/Admin/Positions';
 import Reports from './pages/Admin/Reports';
@@ -72,11 +72,11 @@ const App: React.FC = () => {
                     </ProtectedRoute>
                   </Route>
 
-                  <Route exact path="/manage/dashboard">
+                  {/* <Route exact path="/manage/dashboard">
                     <ProtectedRoute roles={['Administrador']}>
                         <Dashboard />
                     </ProtectedRoute>
-                  </Route>
+                  </Route> */}
 
                   <Route exact path="/manage/monitoring">
                     <ProtectedRoute roles={['Administrador']}>

@@ -12,7 +12,7 @@ import type { NavItem } from '../../components/SideLayout';
 
 const operadorNav: NavItem[] = [
   { label: 'Panel de Turnos', to: '/operador' },
-  { label: 'Historial', to: '/operador/historial' },
+  // { label: 'Historial', to: '/operador/historial' },
   // { label: 'Mi perfil', to: '/operador/perfil' },
 ];
 
@@ -31,6 +31,8 @@ interface TurnoResumen {
   id: number;
   turno: string;
   tipo: string;
+  nombre_cliente?: string;
+  documento_cliente?: string;
   estado: string;
   fecha_turno: string;
 }
@@ -40,7 +42,8 @@ interface ResumenTurnosJornada {
   promedio_tiempo: string;
   en_espera: number;
   cola: TurnoResumen[];
-  atendiendo: null,
+  atendiendo: TurnoResumen | null,
+  llamando: TurnoResumen | null,
 }
 
 const PanelAtencion: React.FC = () => {
@@ -57,17 +60,6 @@ const PanelAtencion: React.FC = () => {
   const [jornada, setJornada] = useState<JornadaPuesto | null>(null);
   const [turnos, setTurnos] = useState<ResumenTurnosJornada | null>();
 
-  const cargarJornada = async () => {
-    try {
-      if (!user?.id) return;
-      const dataJornada = await ModelJornada.getDataByOperator(user.id);
-      // console.log("dataJornada", dataJornada);
-      setJornada(dataJornada);
-    } catch (error) {
-      console.error('Error al cargar los datos:', error);
-    }
-  };
-
   const cargarTurnos = async () => {
     try {
       if (!jornada?.id) return;
@@ -81,8 +73,23 @@ const PanelAtencion: React.FC = () => {
     }
   };
 
-  
+  const cargarJornada = async () => {
+    try {
+      if (!user?.id) return;
+      const dataJornada = await ModelJornada.getDataByOperator(user.id);
+      console.log("dataJornada", dataJornada);
+      setJornada(dataJornada);
+      if((dataJornada?.id ?? 0) > 0){
+          const turns = await ModelTurno.getAllTurnsByJornada(dataJornada.id);
+          console.log("dataTurns", turns);
+          setTurnos(turns);
+      }
+    } catch (error) {
+      console.error('Error al cargar los datos:', error);
+    }
+  };
 
+  
   useEffect(() => {
     const loadJornada = async () => {
       await cargarJornada();
@@ -93,7 +100,7 @@ const PanelAtencion: React.FC = () => {
 
     // console.log("jornada", jornada);
 
-  }, [isAuthenticated, user?.id]);
+  }, []);
 
 
   useEffect(() => {
@@ -103,31 +110,128 @@ const PanelAtencion: React.FC = () => {
 
     void loadTurns();
 
-  }, [turnos]);
+  }, []);
 
-  // TODO: conectar con el estado real del turno en curso
-  const actual = { codigo: 'G-043', tipo: 'Atención general', tiempo: '04:12' };
+  const logoutOperador = async () => {
+    await logout();
+    history.push('/login', 'root', 'replace');
+  }
 
   const llamarSiguiente = async () => {
 
     const firstTurno = turnos?.cola.at(0);
     console.log("firstTurno", firstTurno);
-    // if(firstTurno?.id){
-    //   const callTurn = await ModelTurno.update(firstTurno?.id, {
-    //     estado: 'llamado',
-    //     puesto_id: jornada?.puesto_id 
-    //   });
-    //   console.log("callTurn", callTurn);
-    // }
+    if(firstTurno?.id){
+      const callTurn = await ModelTurno.update(firstTurno?.id, {
+        estado: 'llamado',
+        puesto_id: jornada?.puesto_id 
+      });
+      console.log("callTurn", callTurn);
+      if(callTurn){
+        setTurnos((t) => {
+          if (!t) return t;
 
-  } 
+          return {
+            ...t,
+            // atendiendo: {
+            //   ...firstTurno,
+            //   estado: 'llamado'
+            // },
+            llamando: firstTurno,
+            cola: t.cola.filter(
+              turno => turno.id !== firstTurno.id
+            )
+          };
+        });
+      }
+    }
+
+  }
+
+  const atenderLlamado = async () => {
+
+    if(!turnos?.llamando) return;
+    
+    console.log("turnos?.llamando", turnos?.llamando);
+    const attTurn = await ModelTurno.update(turnos?.llamando.id, {
+      estado: 'atendiendo'
+    });
+    console.log("callTurn", attTurn);
+    if(attTurn){
+      setTurnos((t) => {
+        if (!t) return t;
+        return {
+          ...t,
+          en_espera: t.en_espera--,
+          atendiendo: t.llamando,
+          llamando: null,
+        };
+      });
+    }
+
+  }
+
+  const cancelarLlamado = async () => {
+
+    if(!turnos?.llamando) return;
+    
+    console.log("turnos?.llamando", turnos?.llamando);
+    const noAttTurn = await ModelTurno.update(turnos?.llamando.id, {
+      estado: 'cancelarLlamado'
+    });
+    console.log("noAttTurn", noAttTurn);
+    if(noAttTurn){
+      setTurnos((t) => {
+        if (!t || !t.llamando) return t;
+        return {
+          ...t,
+          atendiendo: null,
+          llamando: null,
+          en_espera: t.en_espera++,
+          cola: [
+            ...t.cola,
+            t.llamando
+          ]
+        };
+      });
+    }
+
+  }
+
+  const finalizarTurno = async () => {
+
+    if(!turnos?.atendiendo) return;
+    
+    console.log("turnos?.llamando", turnos?.atendiendo);
+    const attentTurn = await ModelTurno.update(turnos?.atendiendo.id, {
+      estado: 'finalizado'
+    });
+    console.log("attentTurn", attentTurn);
+    if(attentTurn){
+      setTurnos((t) => {
+        if (!t || !t.llamando) return t;
+        return {
+          ...t,
+          atendiendo: null,
+          llamando: null,
+          atendidos_hoy: t.atendidos_hoy++,
+        };
+      });
+    }
+
+  }
+
+  // const mostrarEstados = async () => {
+  //   console.log("jornada", jornada);
+  //   console.log("turnos", turnos);
+  // }
 
   return (
     <IonPage>
       <IonContent className="on-content">
         {/* Encabezado móvil */}
 
-        { user?.id && (
+        { user?.id ? (
 
           <>
 
@@ -137,6 +241,7 @@ const PanelAtencion: React.FC = () => {
                 <strong>{jornada?.nombre_sucursal}</strong>
                 { jornada?.id && ( <span>{jornada?.nombre_jornada} . {jornada?.nombre_puesto}</span> ) }
                 <br/><span className="on-live">● {user?.correo_electronico}</span>
+                {/* <br/><IonButton className="on-btn on-btn--warn" onClick={mostrarEstados}>Estado</IonButton> */}
               </div>
               
             </div>
@@ -155,60 +260,82 @@ const PanelAtencion: React.FC = () => {
                       <h1 className="on-h1">Panel de atención</h1>
                       <p className="on-sub">Jornada de la mañana · Atención general</p>
                     </div>
-                    <span style={{ color: 'var(--on-green-text)', fontWeight: 600 }}>● Conectada</span>
+                    <span style={{ color: 'var(--on-green-text)', fontWeight: 600 }}>● Conectado/a</span>
+                    {/* <IonButton className="on-btn on-btn--warn" onClick={mostrarEstados}>Estado</IonButton> */}
                   </div>
 
                   <div className="on-stats3">
                     <div className="on-stat">
                       <span className="on-only-mobile">Atendidos</span>
                       <span className="on-op-desktop-only">Atendidos hoy</span>
-                      <strong>{turnos?.atendidos_hoy}</strong>
+                      <strong>{turnos?.atendidos_hoy ?? 0}</strong>
                     </div>
                     <div className="on-stat">
                       <span className="on-only-mobile">Promedio</span>
                       <span className="on-op-desktop-only">Tiempo promedio</span>
-                      <strong>{turnos?.promedio_tiempo}</strong>
+                      <strong>{turnos?.promedio_tiempo ?? '00:00'}</strong>
                     </div>
                     <div className="on-stat">
                       <span className="on-only-mobile">En cola</span>
                       <span className="on-op-desktop-only">En espera</span>
-                      <strong>{turnos?.en_espera}</strong>
+                      <strong>{turnos?.en_espera ?? 0}</strong>
                     </div>
                   </div>
 
                   <div className="on-op-grid">
-                    {/* Turno actual */}
 
-                    {turnos?.atendiendo && (
+                    {/* Turno actual en llamado */}
+                    {turnos?.llamando ? (
                       <div className="on-card on-current">
+
+                        <div className="on-current__top">
+                          <span className="on-badge on-badge--green" style={{ fontSize: 15, padding: '6px 16px' }}>
+                            En llamado
+                          </span>
+                          <span className="on-current__timer">{turnos.llamando.fecha_turno}</span>
+                        </div>
+                        <div className="on-current__label">Turno actual</div>
+                        <div className="on-current__num">{turnos.llamando?.turno}</div>
+                        <div className="on-current__tipo">{turnos.llamando?.tipo}</div>
+                        { turnos.llamando.nombre_cliente?.length ? (<div className="on-current__cliente">{turnos.llamando.nombre_cliente} - N°{turnos.llamando.documento_cliente}</div>) : (<></>) }
+
+                        <div className="on-actions3">
+                          <IonButton className="on-btn on-btn--warn" onClick={atenderLlamado}>Atender Turno</IonButton>
+                          <IonButton className="on-btn on-btn--danger" onClick={cancelarLlamado}>Sin respuesta</IonButton>
+                        </div>
+
+                      </div>
+                    ) : (
+                      <></>
+                    )}
+
+                    {/* Turno actual en atención */}
+                    {turnos?.atendiendo ? (
+                      <div className="on-card on-current">
+
                         <div className="on-current__top">
                           <span className="on-badge on-badge--green" style={{ fontSize: 15, padding: '6px 16px' }}>
                             En atención
                           </span>
-                          <span className="on-current__timer">{actual.tiempo}</span>
+                          <span className="on-current__timer">{turnos.atendiendo.fecha_turno}</span>
                         </div>
                         <div className="on-current__label">Turno actual</div>
-                        <div className="on-current__num">{actual.codigo}</div>
-                        <div className="on-current__tipo">{actual.tipo}</div>
+                        <div className="on-current__num">{turnos?.atendiendo.turno}</div>
+                        <div className="on-current__tipo">{turnos.atendiendo.tipo}</div>
+                        { turnos.atendiendo.nombre_cliente?.length ? (<div className="on-current__cliente">{turnos.atendiendo.nombre_cliente} - N°{turnos.atendiendo.documento_cliente}</div>) : (<></>) }
 
                         <div className="on-actions3">
-                          <IonButton className="on-btn on-btn--outline">
+                          {/* <IonButton className="on-btn on-btn--outline">
                             <span className="on-op-desktop-only">Repetir llamado</span>
                             <span className="on-only-mobile">Repetir</span>
-                          </IonButton>
-                          <IonButton className="on-btn on-btn--warn">Pausar</IonButton>
-                          <IonButton className="on-btn on-btn--danger">Finalizar</IonButton>
+                          </IonButton> */}
+                          {/* <IonButton className="on-btn on-btn--warn">Pausar</IonButton> */}
+                          <IonButton className="on-btn on-btn--primary" onClick={finalizarTurno}>Finalizar</IonButton>
                         </div>
 
-                        <div className="on-op-desktop-only">
-                          <IonButton className="on-btn on-btn--primary on-btn--block on-btn--lg" onClick={llamarSiguiente}>
-                            Llamar siguiente turno
-                          </IonButton>
-                        </div>
                       </div>
-                    )}
+                    ) : (<></>)}
                     
-
                     {/* Cola */}
                     <div className="on-card on-queue--card">
                       <div className="on-queue__head">
@@ -217,8 +344,8 @@ const PanelAtencion: React.FC = () => {
                           <span className="on-only-mobile">Siguientes</span>
                         </h2>
                         <span className="on-muted">
-                          <span className="on-only-mobile">{turnos?.cola.length} en espera</span>
-                          <span className="on-op-desktop-only">{turnos?.cola.length} turnos</span>
+                          <span className="on-only-mobile">{turnos?.cola.length ?? 0} en espera</span>
+                          <span className="on-op-desktop-only">{turnos?.cola.length ?? 0} turnos</span>
                         </span>
                       </div>
                       <div className="on-queue">
@@ -226,6 +353,7 @@ const PanelAtencion: React.FC = () => {
                           <div className="on-queue__item" key={t.id}>
                             <span className="code">{t.turno}</span>
                             <span className="tipo">{t.tipo}</span>
+                            { t.nombre_cliente?.length ? (<small className="cliente">{t.nombre_cliente} - N°{t.documento_cliente}</small>) : (<></>) }
                             <span className="min">{2} min</span>
                           </div>
                         ))}
@@ -233,22 +361,25 @@ const PanelAtencion: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Botón fijo móvil */}
-                  <div className="on-only-mobile on-op-sticky">
-                    <IonButton className="on-btn on-btn--primary on-btn--block on-btn--lg">
-                      Llamar siguiente turno
-                    </IonButton>
-                  </div>
+                  {turnos?.cola.length ? (
+                    <div className="on-only-mobile on-op-sticky">
+                      {/* Botón fijo móvil */}
+                      <IonButton className="on-btn on-btn--primary on-btn--block on-btn--lg" onClick={llamarSiguiente}>
+                        Llamar siguiente turno
+                      </IonButton>
+                    </div>
+                  ) : (
+                    <div className="on-tipo--empty">
+                      <span>No hay turnos de atención en este momento</span>
+                    </div>
+                  )}
+                  
                 </div>
               </SideLayout>
             ) : (
               <div className="on-tipo--empty">
                 <span>No tiene puesto asignado en jornadas activas actualmente</span>
-                <button className="on-empty__logout" onClick={async () => {
-                    await logout();
-                    history.push('/login', 'root', 'replace');
-                  }
-                }>
+                <button className="on-empty__logout" onClick={logoutOperador}>
                   Cerrar sesión
                 </button>
               </div>
@@ -256,6 +387,8 @@ const PanelAtencion: React.FC = () => {
 
           </>
 
+        ) : (
+          <></>
         )}
 
         

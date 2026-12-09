@@ -30,6 +30,8 @@ interface TurnoResumen {
   id: number;
   turno: string;
   tipo: string;
+  nombre_cliente?: string;
+  documento_cliente?: string;
   estado: string;
   fecha_turno: string;
 }
@@ -39,7 +41,8 @@ interface ResumenTurnosJornada {
   promedio_tiempo: string;
   en_espera: number;
   cola: TurnoResumen[];
-  atendiendo: null;
+  atendiendo: TurnoResumen | null;
+  llamando: TurnoResumen | null;
 }
 
 /**
@@ -261,18 +264,22 @@ export class TurnoService {
       )
       SELECT 
         t.turno_id AS id, 
+        tip.prefijo || printf('%03d', t.secuencia) AS turno,
         tip.prefijo,
         t.secuencia,
-        tip.nombre AS nombre_tipo,
+        tip.nombre AS tipo,
         tip.descripcion,
         t.fecha,
+        t.fecha AS fecha_turno,
         t.estado,
         t.fecha_inicio,
         t.fecha_llamado,
         t.fecha_atencion,
         t.fecha_finalizado,
         IFNULL(t.puesto_id, 0) AS puesto_id,
-        t.cliente_id,
+        c.cliente_id,
+        c.nombres || ' ' || c.apellidos AS nombre_cliente,
+        c.documento AS documento_cliente, 
         (
           CASE
             WHEN t.fecha_llamado IS NOT NULL
@@ -326,18 +333,22 @@ export class TurnoService {
         promedio_tiempo: '00:00',
         en_espera: 0,
         cola: [],
-        atendiendo: null
+        atendiendo: null,
+        llamando: null,
       };
     }
     
     // 1. Construir la lista de turnos
-    const turnos: TurnoResumen[] = result.map((r: any) => ({
-      id: r.id,
-      turno: `${r.prefijo}${String(r.secuencia).padStart(3, '0')}`,
-      tipo: r.nombre_tipo,
-      estado: r.estado,
-      fecha_turno: r.fecha
-    }));
+    const turnos: TurnoResumen[] = result.filter(
+      (r: any) => r.fecha_llamado === null || r.fecha_atencion === null)
+      .map((r: any) => ({
+        ...r,
+        id: r.id,
+        turno: `${r.prefijo}${String(r.secuencia).padStart(3, '0')}`,
+        estado: r.estado,
+        fecha_turno: r.fecha
+      })
+    );
 
     // 2. Calcular cantidad de turnos atendidos
     const atendidos = result.filter(
@@ -379,13 +390,21 @@ export class TurnoService {
         r.fecha_finalizado === null
     );
 
+    const enLlamado = result.find(
+      (r: any) =>
+        r.fecha_llamado !== null && 
+        r.fecha_atencion === null &&
+        r.fecha_finalizado === null
+    );
+
     // 7. Construir resumen
     const turns: ResumenTurnosJornada = {
       atendidos_hoy: atendidos.length,
       promedio_tiempo: promedio,
       en_espera: enEspera.length,
       cola: turnos,
-      atendiendo: enAtencion
+      atendiendo: enAtencion,
+      llamando: enLlamado,
     };
 
     console.log('Resumen de turnos:', turns);
@@ -549,25 +568,26 @@ export class TurnoService {
     const fields: string[] = [];
     const values: unknown[] = [];
 
-    if (data.puesto_id !== undefined) {
-      fields.push('puesto_id = ?');
-      values.push(data.puesto_id);
-    }
-
     if (data.estado !== undefined) {
     
+        if( data.estado === 'cancelarLlamado' ) data.estado = "'creado'";
+
         fields.push('estado = ?');
         values.push(data.estado);
 
         switch(data.estado){
             case 'llamado':
-                fields.push("fecha_llamado = ?");
+                fields.push("fecha_llamado = datetime('now')");
             break;
             case 'atendiendo':
-                fields.push("fecha_atencion = ?");
+                fields.push("fecha_atencion = datetime('now')");
             break;
             case 'finalizado':
-                fields.push("fecha_finalizado = ?");
+                fields.push("fecha_finalizado = datetime('now')");
+            break;
+            case 'cancelarLlamado':
+                fields.push("fecha_llamado = null");
+                fields.push("fecha_atencion = null");
             break;
         }
     }
@@ -582,16 +602,17 @@ export class TurnoService {
       values.push(data.activo);
     }
 
-    if (fields.length === 0) {
-      return false;
-    }
+    if (fields.length === 0) return false;
 
     values.push(id);
 
-    const result = await this.db.run(
-      `UPDATE turnos
+    const sqlUpdate = `UPDATE turnos
        SET ${fields.join(', ')}
-       WHERE puesto_id = ?`,
+       WHERE turno_id = ?`;
+    console.log("sqlUpdate", sqlUpdate);
+    console.log("valuesUpdate", values);
+    const result = await this.db.run(
+      sqlUpdate,
       values
     );
 
